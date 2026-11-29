@@ -331,6 +331,10 @@ class TestManagerInsights:
         [idea] = r["combo_ideas"]
         assert set(idea["item_ids"]) == {a, b}
         assert (idea["normal_price"], idea["suggested_price"], idea["together"]) == (60, 55, 6)
+        assert r["last_plates"] == []  # 9 in the morning: far too early
+        w.after(hours=8)
+        m = await w.sign_in(m.user)
+        r = (await m.get("/reports/insights")).json()
         assert [x["item_id"] for x in r["last_plates"]] == [a]
 
     async def test_other_canteens_are_closed(self, w):

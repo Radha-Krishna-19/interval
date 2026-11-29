@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
+from . import demo
 from .core.config import Settings
 from .core.context import utc_now
 from .core.db import connect, ensure_indexes
@@ -89,6 +90,7 @@ async def seed(db, settings: Settings) -> str:
     for email, name, role, canteen_id, group in people:
         user = await new_user(email, name, role, DEMO_PASSWORD, canteen_id, group)
         await db.users.insert_one(user)
+    await demo.history(db, settings)
     return f"Seeded. Sign in as any of these with {DEMO_PASSWORD}:\n" + "\n".join(
         f"  {p[2]:<9} {p[0]}" for p in people
     )

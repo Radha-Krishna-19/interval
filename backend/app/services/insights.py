@@ -253,7 +253,7 @@ async def for_manager(ctx: Ctx, actor: Actor, canteen_id: str | None) -> dict:
     return {
         "combo_ideas": ideas[:6],
         "forecast": await forecast(ctx, menu),
-        "last_plates": await leftovers(ctx, menu),
+        "last_plates": await leftovers(ctx, canteen_id, menu),
     }
 
 
@@ -284,8 +284,26 @@ async def forecast(ctx: Ctx, menu: list[dict]) -> list[dict]:
     return sorted(out, key=lambda x: -abs(x["stock_now"] - x["suggested_stock"]))
 
 
-async def leftovers(ctx: Ctx, menu: list[dict]) -> list[dict]:
-    """Still more than 40% unsold: worth a last-plates price before it's thrown away."""
+def _late(ctx: Ctx, hours: list[dict]) -> bool:
+    """Has more than 60% of today's opening time passed?"""
+    now = ctx.now().astimezone(ctx.settings.tz)
+    today = [h for h in hours if h["day"] == now.weekday()]
+    if not today:
+        return False
+
+    def minutes(clock: str) -> int:
+        return int(clock[:2]) * 60 + int(clock[3:])
+
+    start = min(minutes(h["open"]) for h in today)
+    end = max(minutes(h["close"]) for h in today)
+    return (now.hour * 60 + now.minute - start) / (end - start) > 0.6
+
+
+async def leftovers(ctx: Ctx, canteen_id: str, menu: list[dict]) -> list[dict]:
+    """Late in the day and still more than 40% unsold: cheaper now beats thrown away."""
+    canteen = await ctx.db.canteens.find_one({"_id": canteen_id}, {"hours": 1})
+    if not canteen or not _late(ctx, canteen["hours"]):
+        return []
     out = [
         {"item_id": i["id"], "name": i["name"], "left": i["stock_left"], "price": i["full_price"]}
         for i in menu

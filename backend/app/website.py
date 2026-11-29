@@ -17,7 +17,7 @@ def mount_website(app: FastAPI, folder: Path) -> None:
     top = {f.name: f for f in folder.iterdir() if f.is_file()}
     app.mount("/assets", StaticFiles(directory=folder / "assets", check_dir=False))
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def page(path: str):
         if path == "api" or path.startswith("api/"):
             raise not_found("Page")

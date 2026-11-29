@@ -11,14 +11,16 @@ import {
 import { AuthProvider, homeOf, useAuth } from './lib/auth';
 import { ConfigProvider } from './lib/config';
 import { Button, Empty, Skeleton, Toasts } from './ui/kit';
-import { StudentShell } from './ui/StudentShell';
 import { Login, Register, Join, Forgot, Reset } from './pages/Auth';
-import { Menu } from './pages/Menu';
-import { Plate } from './pages/Plate';
-import { Orders } from './pages/Orders';
-import { Order } from './pages/Order';
 
-// Screens most students never open are separate files, downloaded only when needed.
+// Each screen is its own file, downloaded when it's needed. The student ones travel together.
+const student = () => import('./pages/student');
+const pick = (name) => lazy(() => student().then((m) => ({ default: m[name] })));
+const StudentShell = pick('StudentShell');
+const Menu = pick('Menu');
+const Plate = pick('Plate');
+const Orders = pick('Orders');
+const Order = pick('Order');
 const Landing = lazy(() => import('./pages/Landing'));
 const Me = lazy(() => import('./pages/Me'));
 const Plan = lazy(() => import('./pages/Plan'));

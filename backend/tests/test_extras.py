@@ -1,6 +1,7 @@
 """Weekly breaks, ratings, the wall display, public config and serving the website."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -153,6 +154,16 @@ class TestWebsite:
         assert r.text == "1" and "immutable" in r.headers["cache-control"]
         r = await self.get(site, "/assets/gone.js")
         assert r.status_code == 404 and r.headers["cache-control"] == "no-cache"
+
+    async def test_files_are_compressed_but_api_answers_never_are(self, w, site):
+        big = "const x = 1;" * 500
+        (Path(w.ctx.settings.web_dir) / "assets" / "big.js").write_text(big)
+        r = await self.get(site, "/assets/big.js")
+        assert r.headers["content-encoding"] == "gzip" and r.text == big
+        for _ in range(30):
+            await w.item()
+        r = await site.get("/canteens/north/menu")
+        assert len(r.content) > 5000 and "content-encoding" not in r.headers
 
     async def test_api_is_untouched(self, site):
         r = await site.get("/nope")

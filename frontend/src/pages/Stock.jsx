@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../lib/api';
 import { CanteenPicker, useStaffCanteen } from '../lib/staff';
 import { useLoad } from '../lib/useLoad';
-import { Picture } from './Menu';
+import { Picture } from '../ui/Picture';
 import { Button, FoodMark, Loaded, Switch, toast } from '../ui/kit';
 
 /** During service: what's left, what's off, and what was sold at the counter. */

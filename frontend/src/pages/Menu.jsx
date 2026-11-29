@@ -15,6 +15,7 @@ import { minutesUntil, span, useNow } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
+import { Picture } from '../ui/Picture';
 import {
   Button,
   Empty,
@@ -27,14 +28,7 @@ import {
   useAction,
 } from '../ui/kit';
 
-export const Picture = ({ item, ...rest }) =>
-  item.image_url ? (
-    <img className="dish photo" src={item.image_url} alt="" loading="lazy" {...rest} />
-  ) : (
-    <Dish name={item.name} category={item.category} {...rest} />
-  );
-
-export const Price = ({ item }) => (
+const Price = ({ item }) => (
   <span className="price num">
     {item.was && (
       <s>

@@ -15,7 +15,7 @@
 | | Measured by |
 |---|---|
 | The last dosa is sold once, and a pickup time never overfills, under simultaneous requests | tests against a real MongoDB replica set |
-| 296 server tests, 29 website tests, 10 full browser journeys | `pytest`, `vitest`, Playwright, all in CI |
+| 297 server tests, 29 website tests, 10 full browser journeys | `pytest`, `vitest`, Playwright, all in CI |
 | 33 protections are broken on purpose, one at a time, and a test must fail for each | `backend/scripts/mutate.py` |
 | No WCAG violations found by axe on the student, kitchen, manager and public screens it visits, light and dark | `frontend/e2e/story.spec.js` |
 | A reply lost on the network never orders twice | a browser test drops the reply on purpose |
@@ -117,4 +117,4 @@ frontend/src/pages     one file per screen
 
 ## Credits
 
-Interval grew out of [Campus Bites](https://github.com/Radha-Krishna-19/Campus-Bites), a three-person college project. The canteens, dishes and meal-tip rules come from it. The typeface is [Anek Latin](https://github.com/EkType/Anek) (OFL).
+Interval grew out of [Campus Bites](https://github.com/Radha-Krishna-19/Campus-Bites), a three-person college project. The canteens, dishes and meal-tip rules come from it. The typeface is [Anek Latin](https://github.com/EkType/Anek) (OFL), included in `frontend/src/fonts`.

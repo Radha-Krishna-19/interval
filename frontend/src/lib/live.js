@@ -1,6 +1,5 @@
 // Live order updates. A message only says WHICH order changed; screens then ask the API.
 import { useEffect, useRef } from 'react';
-import { io } from 'socket.io-client';
 import { refresh } from './api';
 import { createStore, useStore } from './store';
 
@@ -24,8 +23,13 @@ async function renew() {
   }
 }
 
-function connect() {
-  if (socket) return;
+let wanted = false;
+async function connect() {
+  if (wanted) return;
+  wanted = true;
+  // Downloaded only when somebody is signed in: visitors of the opening page don't need it.
+  const { io } = await import('socket.io-client').catch(() => ({}));
+  if (!io || !wanted) return void (wanted = false); // offline, or signed out meanwhile
   socket = io({ path: '/api/socket.io', transports: ['websocket'] });
   socket.on('connect', () => {
     online.set(true);
@@ -45,6 +49,7 @@ function connect() {
 const tell = (message) => listeners.forEach((fn) => fn(message));
 
 export function disconnect() {
+  wanted = false;
   socket?.disconnect();
   socket = null;
   online.set(false);

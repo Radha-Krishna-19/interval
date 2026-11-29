@@ -6,7 +6,7 @@ import { CanteenPicker, useStaffCanteen } from '../lib/staff';
 import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
-import { Picture } from './Menu';
+import { Picture } from '../ui/Picture';
 import {
   Button,
   Chips,

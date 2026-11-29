@@ -1,0 +1,113 @@
+/* Interval's look: banana leaf (green), turmeric (the one accent), steel (greys).
+   Clay surfaces: rounded, a lit top edge, a solid darker underside you can press down. */
+:root {
+  color-scheme: light;
+  --bg: #f1f5ef;
+  --bg-2: #e6ede4;
+  --card: #fdfefc;
+  --card-2: #f5f8f3;
+  --ink: #10261a;
+  --ink-2: #4a5f52;
+  --line: #d5dfd5;
+  --leaf: #14653a;
+  --leaf-deep: #0f4a2d;
+  --on-leaf: #f1f7ee;
+  --on-leaf-2: #b9d4c0;
+  --accent: #ffb31a; /* turmeric: "do this" and "ready", nothing else */
+  --accent-edge: #d18a00;
+  --on-accent: #2b1d00;
+  --bad: #b3261e;
+  --bad-bg: #fbe6e3;
+  --good: #14653a;
+  --good-bg: #dff0e2;
+  --warn-bg: #fff0cf;
+  --warn: #7a4f00;
+  --edge: #cbd8cc; /* the clay's underside */
+  --lit: #ffffff;
+  --shade: 16 38 26;
+  --shadow: 0 18px 30px -22px rgb(var(--shade) / 0.5);
+
+  --r-s: 12px;
+  --r: 20px;
+  --r-l: 28px;
+
+  --t1: 160ms; /* small: press, hover */
+  --t2: 300ms; /* medium: sheets, cards */
+  --t3: 620ms; /* big: the ready moment */
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #0c1611;
+    --bg-2: #101d16;
+    --card: #17261e;
+    --card-2: #1d2f25;
+    --ink: #eaf3ec;
+    --ink-2: #a3b8aa;
+    --line: #2b4135;
+    --leaf: #2f9a5c;
+    --leaf-deep: #1a5638;
+    --accent-edge: #b37700;
+    --bad: #ff9d92;
+    --bad-bg: #3b1d1a;
+    --good: #8bd9a5;
+    --good-bg: #17382a;
+    --warn-bg: #3a2c0c;
+    --warn: #ffd27a;
+    --edge: #0a130e;
+    --lit: #2c4437;
+    --shade: 0 0 0;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c1611;
+  --bg-2: #101d16;
+  --card: #17261e;
+  --card-2: #1d2f25;
+  --ink: #eaf3ec;
+  --ink-2: #a3b8aa;
+  --line: #2b4135;
+  --leaf: #2f9a5c;
+  --leaf-deep: #1a5638;
+  --accent-edge: #b37700;
+  --bad: #ff9d92;
+  --bad-bg: #3b1d1a;
+  --good: #8bd9a5;
+  --good-bg: #17382a;
+  --warn-bg: #3a2c0c;
+  --warn: #ffd27a;
+  --edge: #0a130e;
+  --lit: #2c4437;
+  --shade: 0 0 0;
+}

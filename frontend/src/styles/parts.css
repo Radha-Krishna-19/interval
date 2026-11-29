@@ -1,0 +1,265 @@
+/* ---- pickup wheel ---- */
+.wheel {
+  position: relative;
+  height: 260px;
+  border-radius: var(--r);
+  background: var(--bg-2);
+  overflow: hidden;
+  perspective: 700px;
+}
+.wheel-box {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  transform-style: preserve-3d;
+  border-radius: var(--r);
+}
+.wheel-box:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--r);
+}
+.wheel-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 52px;
+  padding: 0 28px;
+  scroll-snap-align: center;
+  cursor: pointer;
+  backface-visibility: hidden;
+}
+.wheel-row b {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.wheel-row.full b {
+  text-decoration: line-through;
+  color: var(--ink-2);
+}
+.wheel-band {
+  position: absolute;
+  z-index: 0;
+  inset: 104px 12px auto;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 2px 0 var(--edge);
+  pointer-events: none;
+}
+.wheel-box {
+  position: relative;
+  z-index: 1;
+}
+.fill {
+  width: 64px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.fill i {
+  display: block;
+  height: 100%;
+  background: var(--leaf);
+  transform-origin: left;
+}
+
+/* ---- token ---- */
+.token {
+  position: relative;
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  perspective: 1000px;
+  color: var(--on-leaf);
+}
+.token .face {
+  grid-area: 1 / 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: var(--leaf-deep);
+  backface-visibility: hidden;
+  transition: transform 620ms var(--out);
+  /* the two bites of a torn ticket */
+  mask:
+    radial-gradient(circle 13px at 0 68%, #0000 97%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% 68%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.token .front::after {
+  content: '';
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 68%;
+  border-top: 2px dashed currentColor;
+  opacity: 0.35;
+}
+.face-in {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-height: 148px;
+  padding: 18px 24px;
+  align-content: space-between;
+  font-weight: 600;
+}
+.token strong {
+  font-size: 3.6rem;
+  line-height: 0.95;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.02em;
+}
+.token.big .face-in {
+  min-height: 220px;
+  padding: 24px 28px;
+  font-size: 1.08rem;
+}
+.token.big strong {
+  font-size: clamp(5rem, 24vw, 7.5rem);
+}
+.token.s-COLLECTED .face,
+.token.s-CANCELLED .face,
+.token.s-EXPIRED .face {
+  background: var(--card-2);
+  color: var(--ink-2);
+}
+.flood {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  clip-path: circle(0 at 50% 110%);
+}
+.flood.on {
+  clip-path: circle(150% at 50% 110%);
+}
+.flood.wipe {
+  animation: flood 900ms cubic-bezier(0.6, 0, 0.2, 1);
+}
+@keyframes flood {
+  from {
+    clip-path: circle(0 at 50% 110%);
+  }
+}
+.token.s-READY .front {
+  color: var(--on-accent);
+}
+.token.s-READY .front .face-in {
+  transition: color 400ms 200ms;
+}
+.token .rear {
+  transform: rotateY(-180deg);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.token.turned .front {
+  transform: rotateY(180deg);
+}
+.token.turned .rear {
+  transform: none;
+}
+.token .code {
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(2.6rem, 13vw, 4rem);
+  font-stretch: 100%;
+}
+.token.big .code {
+  font-size: clamp(3rem, 15vw, 4.6rem);
+}
+.turned .code span {
+  animation: digit 460ms var(--spring) backwards;
+  animation-delay: calc(260ms + var(--i) * 55ms);
+}
+@keyframes digit {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.7);
+  }
+}
+.turn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.token.flips:active .face {
+  scale: 0.985;
+}
+@media (prefers-reduced-motion: reduce) {
+  .token .face {
+    transition: none;
+  }
+}
+
+/* ---- order track ---- */
+.track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+}
+.track::before,
+.track::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 12.5%;
+  width: 75%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.track::after {
+  background: var(--leaf);
+  transform-origin: left;
+  transform: scaleX(calc(var(--at) / 3));
+  transition: transform 700ms var(--out);
+}
+.track li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+.track b {
+  font-weight: 620;
+}
+.track i {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  border: 6px solid var(--line);
+  background: var(--card);
+  transition:
+    border-color 300ms 250ms,
+    background-color 300ms 250ms;
+}
+.track .done i {
+  border-color: var(--leaf);
+  background: var(--leaf);
+}
+.track .now {
+  color: var(--ink);
+}
+.track .now i {
+  border-color: var(--leaf);
+  background: var(--accent);
+  animation: beat 1.8s ease-in-out 3;
+}
+@keyframes beat {
+  50% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}

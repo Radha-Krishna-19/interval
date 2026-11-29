@@ -74,9 +74,15 @@ export function payloadOf(cart) {
   };
 }
 
+/** crypto.randomUUID is missing on plain http (a phone opening the laptop's address). */
+const randomKey = () =>
+  [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
 /** Same cart = same key, so trying again after a lost reply can't order twice.
  *  Any change to the cart = new key, because it's a different order. */
-export function withKey(cart, newKey = () => crypto.randomUUID()) {
+export function withKey(cart, newKey = randomKey) {
   const print = JSON.stringify(payloadOf(cart));
   if (cart.attempt?.print === print) return cart;
   return { ...cart, attempt: { key: newKey(), print } };

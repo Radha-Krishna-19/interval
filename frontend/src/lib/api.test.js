@@ -61,3 +61,16 @@ test('a broken reply still gives a readable message', async () => {
     message: expect.stringMatching('try again'),
   });
 });
+
+test('two tabs renewing together: the second one just carries on', async () => {
+  const out = vi.fn();
+  whenSignedOut(out);
+  let asked = 0;
+  server((url) => {
+    if (url.endsWith('/auth/refresh'))
+      return reply(409, { error: { code: 'REFRESH_RACE', message: 'Already refreshed' } });
+    return ++asked === 1 ? no : reply(200, { ok: 1 });
+  });
+  expect(await api('/a')).toEqual({ ok: 1 });
+  expect(out).not.toHaveBeenCalled();
+});

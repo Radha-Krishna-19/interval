@@ -42,7 +42,12 @@ export const whenSignedOut = (fn) => (onSignedOut = fn);
 
 /** Ten requests can find the access token expired together. They share ONE refresh. */
 export function refresh() {
-  refreshing ??= send('/auth/refresh', { method: 'POST' }).finally(() => (refreshing = null));
+  refreshing ??= send('/auth/refresh', { method: 'POST' })
+    .catch((e) => {
+      // Another tab renewed a moment ago, and its new cookie is ours too.
+      if (e.code !== 'REFRESH_RACE') throw e;
+    })
+    .finally(() => (refreshing = null));
   return refreshing;
 }
 

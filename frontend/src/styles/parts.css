@@ -153,8 +153,10 @@
 .token.s-READY .front {
   color: var(--on-accent);
 }
-.token.s-READY .front .face-in {
-  transition: color 400ms 200ms;
+.token .front {
+  transition:
+    transform 620ms var(--out),
+    color 200ms 330ms; /* the words change colour when the flood reaches them */
 }
 .token .rear {
   transform: rotateY(-180deg);

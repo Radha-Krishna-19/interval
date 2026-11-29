@@ -1,0 +1,565 @@
+{
+ "canteens": [
+  {
+   "id": "sopanam",
+   "name": "Sopanam Canteen",
+   "description": "South Indian breakfast & snacks specialist",
+   "image_url": "https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "hours": [
+    {
+     "day": 0,
+     "open": "07:00",
+     "close": "22:00"
+    },
+    {
+     "day": 1,
+     "open": "07:00",
+     "close": "22:00"
+    },
+    {
+     "day": 2,
+     "open": "07:00",
+     "close": "22:00"
+    },
+    {
+     "day": 3,
+     "open": "07:00",
+     "close": "22:00"
+    },
+    {
+     "day": 4,
+     "open": "07:00",
+     "close": "22:00"
+    },
+    {
+     "day": 5,
+     "open": "07:00",
+     "close": "22:00"
+    },
+    {
+     "day": 6,
+     "open": "07:00",
+     "close": "22:00"
+    }
+   ]
+  },
+  {
+   "id": "mba",
+   "name": "MBA Canteen",
+   "description": "North Indian meals & premium dining",
+   "image_url": "https://images.pexels.com/photos/7625056/pexels-photo-7625056.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "hours": [
+    {
+     "day": 0,
+     "open": "08:00",
+     "close": "21:00"
+    },
+    {
+     "day": 1,
+     "open": "08:00",
+     "close": "21:00"
+    },
+    {
+     "day": 2,
+     "open": "08:00",
+     "close": "21:00"
+    },
+    {
+     "day": 3,
+     "open": "08:00",
+     "close": "21:00"
+    },
+    {
+     "day": 4,
+     "open": "08:00",
+     "close": "21:00"
+    },
+    {
+     "day": 5,
+     "open": "08:00",
+     "close": "21:00"
+    },
+    {
+     "day": 6,
+     "open": "08:00",
+     "close": "21:00"
+    }
+   ]
+  },
+  {
+   "id": "samudra",
+   "name": "Samudra Canteen",
+   "description": "Traditional meals & health options",
+   "image_url": "https://images.pexels.com/photos/5410418/pexels-photo-5410418.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "hours": [
+    {
+     "day": 0,
+     "open": "07:30",
+     "close": "21:30"
+    },
+    {
+     "day": 1,
+     "open": "07:30",
+     "close": "21:30"
+    },
+    {
+     "day": 2,
+     "open": "07:30",
+     "close": "21:30"
+    },
+    {
+     "day": 3,
+     "open": "07:30",
+     "close": "21:30"
+    },
+    {
+     "day": 4,
+     "open": "07:30",
+     "close": "21:30"
+    },
+    {
+     "day": 5,
+     "open": "07:30",
+     "close": "21:30"
+    },
+    {
+     "day": 6,
+     "open": "07:30",
+     "close": "21:30"
+    }
+   ]
+  }
+ ],
+ "menu_items": [
+  {
+   "canteen_id": "sopanam",
+   "name": "Idli (2 pcs)",
+   "description": "Fermented rice and urad dal batter, steamed",
+   "category": "Breakfast",
+   "price": 20,
+   "food_type": "veg",
+   "allergens": [],
+   "nutrition": {
+    "calories": 58,
+    "protein": 2,
+    "carbs": 12,
+    "fat": 0.5,
+    "fiber": 1
+   },
+   "image_url": "https://images.pexels.com/photos/4331489/pexels-photo-4331489.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 5,
+   "daily_stock": 100
+  },
+  {
+   "canteen_id": "sopanam",
+   "name": "Masala Dosa",
+   "description": "Rice-lentil crepe with spiced potato filling",
+   "category": "Breakfast",
+   "price": 45,
+   "food_type": "veg",
+   "allergens": [],
+   "nutrition": {
+    "calories": 220,
+    "protein": 6,
+    "carbs": 38,
+    "fat": 5,
+    "fiber": 3
+   },
+   "image_url": "https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 10,
+   "daily_stock": 80
+  },
+  {
+   "canteen_id": "sopanam",
+   "name": "Samosa (2 pcs)",
+   "description": "Crisp pastry stuffed with spiced potato and peas",
+   "category": "Snacks",
+   "price": 25,
+   "food_type": "veg",
+   "allergens": [
+    "gluten"
+   ],
+   "nutrition": {
+    "calories": 260,
+    "protein": 5,
+    "carbs": 30,
+    "fat": 13,
+    "fiber": 3
+   },
+   "image_url": "https://images.pexels.com/photos/4449068/pexels-photo-4449068.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 8,
+   "daily_stock": 90
+  },
+  {
+   "canteen_id": "sopanam",
+   "name": "Pongal",
+   "description": "Rice and moong dal cooked with ghee, pepper, cumin",
+   "category": "Breakfast",
+   "price": 35,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 280,
+    "protein": 8,
+    "carbs": 42,
+    "fat": 9,
+    "fiber": 3.5
+   },
+   "image_url": "https://images.pexels.com/photos/9609838/pexels-photo-9609838.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 12,
+   "daily_stock": 60
+  },
+  {
+   "canteen_id": "sopanam",
+   "name": "Filter Coffee",
+   "description": "Decoction coffee with hot milk and sugar",
+   "category": "Beverages",
+   "price": 15,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 45,
+    "protein": 2,
+    "carbs": 6,
+    "fat": 2,
+    "fiber": 0
+   },
+   "image_url": "https://images.pexels.com/photos/312418/pexels-photo-312418.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 3,
+   "daily_stock": 150
+  },
+  {
+   "canteen_id": "sopanam",
+   "name": "Upma",
+   "description": "Semolina with vegetables, mustard seeds, curry leaves",
+   "category": "Breakfast",
+   "price": 30,
+   "food_type": "veg",
+   "allergens": [
+    "gluten"
+   ],
+   "nutrition": {
+    "calories": 250,
+    "protein": 6,
+    "carbs": 45,
+    "fat": 6,
+    "fiber": 4
+   },
+   "image_url": "https://images.pexels.com/photos/6937455/pexels-photo-6937455.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 10,
+   "daily_stock": 70
+  },
+  {
+   "canteen_id": "sopanam",
+   "name": "Poori Bhaji (3 pcs)",
+   "description": "Deep fried wheat bread with spiced potato curry",
+   "category": "Breakfast",
+   "price": 40,
+   "food_type": "veg",
+   "allergens": [
+    "gluten"
+   ],
+   "nutrition": {
+    "calories": 320,
+    "protein": 8,
+    "carbs": 48,
+    "fat": 12,
+    "fiber": 4.5
+   },
+   "image_url": "https://images.pexels.com/photos/11818239/pexels-photo-11818239.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 12,
+   "daily_stock": 65
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Chicken Biryani",
+   "description": "Basmati rice with marinated chicken, spices, herbs",
+   "category": "Main Course",
+   "price": 120,
+   "food_type": "non-veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 650,
+    "protein": 35,
+    "carbs": 78,
+    "fat": 22,
+    "fiber": 3
+   },
+   "image_url": "https://images.pexels.com/photos/12737656/pexels-photo-12737656.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 25,
+   "daily_stock": 50
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Chicken Dum Biryani (Family)",
+   "description": "Slow-cooked dum biryani with fried chicken, serves two",
+   "category": "Main Course",
+   "price": 220,
+   "food_type": "non-veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 1100,
+    "protein": 60,
+    "carbs": 130,
+    "fat": 38,
+    "fiber": 5
+   },
+   "image_url": "https://images.pexels.com/photos/6260921/pexels-photo-6260921.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 30,
+   "daily_stock": 30
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Butter Naan with Curry",
+   "description": "Leavened flatbread brushed with butter, served with curry",
+   "category": "Breads",
+   "price": 70,
+   "food_type": "veg",
+   "allergens": [
+    "gluten",
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 420,
+    "protein": 12,
+    "carbs": 55,
+    "fat": 16,
+    "fiber": 3
+   },
+   "image_url": "https://images.pexels.com/photos/7625056/pexels-photo-7625056.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 8,
+   "daily_stock": 100
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Paneer Butter Masala",
+   "description": "Cottage cheese in creamy tomato-butter gravy",
+   "category": "Main Course",
+   "price": 110,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 420,
+    "protein": 22,
+    "carbs": 18,
+    "fat": 32,
+    "fiber": 3
+   },
+   "image_url": "https://images.pexels.com/photos/9609844/pexels-photo-9609844.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 15,
+   "daily_stock": 45
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Chilli Chicken",
+   "description": "Crispy chicken tossed with peppers, garlic and chilli",
+   "category": "Starters",
+   "price": 150,
+   "food_type": "non-veg",
+   "allergens": [
+    "soy"
+   ],
+   "nutrition": {
+    "calories": 380,
+    "protein": 42,
+    "carbs": 12,
+    "fat": 18,
+    "fiber": 1
+   },
+   "image_url": "https://images.pexels.com/photos/7353380/pexels-photo-7353380.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 20,
+   "daily_stock": 40
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Dal Makhani",
+   "description": "Black lentils cooked with cream, butter, tomatoes",
+   "category": "Main Course",
+   "price": 80,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 320,
+    "protein": 15,
+    "carbs": 35,
+    "fat": 14,
+    "fiber": 8
+   },
+   "image_url": "https://images.pexels.com/photos/2474661/pexels-photo-2474661.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 18,
+   "daily_stock": 55
+  },
+  {
+   "canteen_id": "mba",
+   "name": "Mango Lassi",
+   "description": "Mango pulp blended with yogurt and sugar",
+   "category": "Beverages",
+   "price": 50,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 180,
+    "protein": 6,
+    "carbs": 32,
+    "fat": 4,
+    "fiber": 1
+   },
+   "image_url": null,
+   "prep_minutes": 5,
+   "daily_stock": 80
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Full Meals (Unlimited)",
+   "description": "Rice, sambar, rasam, vegetables, curd, papad on banana leaf",
+   "category": "Meals",
+   "price": 80,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 800,
+    "protein": 22,
+    "carbs": 125,
+    "fat": 20,
+    "fiber": 12
+   },
+   "image_url": "https://images.pexels.com/photos/5410418/pexels-photo-5410418.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 15,
+   "daily_stock": 100
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Sambar Rice",
+   "description": "Rice with lentil-vegetable stew, tamarind, spices",
+   "category": "Meals",
+   "price": 50,
+   "food_type": "veg",
+   "allergens": [],
+   "nutrition": {
+    "calories": 350,
+    "protein": 12,
+    "carbs": 62,
+    "fat": 8,
+    "fiber": 8
+   },
+   "image_url": "https://images.pexels.com/photos/674574/pexels-photo-674574.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 10,
+   "daily_stock": 75
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Curd Rice",
+   "description": "Cooked rice mixed with yogurt, tempered with spices",
+   "category": "Light Meals",
+   "price": 40,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 280,
+    "protein": 8,
+    "carbs": 48,
+    "fat": 6,
+    "fiber": 1.5
+   },
+   "image_url": null,
+   "prep_minutes": 8,
+   "daily_stock": 90
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Veg Curry Bowl",
+   "description": "Seasonal vegetables simmered in a mild coconut curry",
+   "category": "Meals",
+   "price": 60,
+   "food_type": "veg",
+   "allergens": [],
+   "nutrition": {
+    "calories": 310,
+    "protein": 9,
+    "carbs": 30,
+    "fat": 15,
+    "fiber": 7
+   },
+   "image_url": "https://images.pexels.com/photos/5410400/pexels-photo-5410400.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 12,
+   "daily_stock": 85
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Buttermilk",
+   "description": "Churned yogurt with water, salt, spices",
+   "category": "Beverages",
+   "price": 15,
+   "food_type": "veg",
+   "allergens": [
+    "dairy"
+   ],
+   "nutrition": {
+    "calories": 40,
+    "protein": 3,
+    "carbs": 5,
+    "fat": 1,
+    "fiber": 0
+   },
+   "image_url": null,
+   "prep_minutes": 3,
+   "daily_stock": 120
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Garden Salad Bowl",
+   "description": "Greens, cucumber, tomato and sprouts with lemon dressing",
+   "category": "Healthy Options",
+   "price": 55,
+   "food_type": "veg",
+   "allergens": [],
+   "nutrition": {
+    "calories": 160,
+    "protein": 6,
+    "carbs": 18,
+    "fat": 7,
+    "fiber": 6
+   },
+   "image_url": "https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 6,
+   "daily_stock": 60
+  },
+  {
+   "canteen_id": "samudra",
+   "name": "Fruit Salad",
+   "description": "Fresh seasonal fruits - apple, banana, grapes, papaya",
+   "category": "Healthy Options",
+   "price": 45,
+   "food_type": "veg",
+   "allergens": [],
+   "nutrition": {
+    "calories": 120,
+    "protein": 2,
+    "carbs": 30,
+    "fat": 0.5,
+    "fiber": 5
+   },
+   "image_url": "https://images.pexels.com/photos/1092730/pexels-photo-1092730.jpeg?auto=compress&cs=tinysrgb&w=600",
+   "prep_minutes": 7,
+   "daily_stock": 70
+  }
+ ]
+}

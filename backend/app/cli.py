@@ -1,0 +1,119 @@
+"""python -m app.cli create-admin you@college.edu     (the first admin; password is asked)
+python -m app.cli seed                               (demo data; refused in production)"""
+
+import argparse
+import asyncio
+import getpass
+import json
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+from pydantic import TypeAdapter, ValidationError
+
+from .core.config import Settings
+from .core.context import utc_now
+from .core.db import connect, ensure_indexes
+from .core.security import hash_password
+from .schemas import CanteenIn, Email, MenuItemIn, Password
+from .services.catalog import storable
+
+SEED = Path(__file__).parent.parent / "seed.json"
+DEMO_PASSWORD = "demo-canteen-123"  # demo accounts only: `seed` refuses to run in production
+
+
+async def new_user(email, name, role, password, canteen_id=None, group=None) -> dict:
+    return {
+        "_id": f"user_{uuid4().hex}",
+        "email": email,
+        "name": name,
+        "role": role,
+        "group": group,
+        "roll_number": email.split("@")[0].upper() if group == "student" else None,
+        "canteen_id": canteen_id,
+        "password_hash": await hash_password(password),
+        "active": True,
+        "no_shows": 0,
+        "checkouts": 0,
+        "created_at": utc_now(),
+    }
+
+
+async def create_admin(db, email: str, password: str) -> str:
+    email = TypeAdapter(Email).validate_python(email)
+    password = TypeAdapter(Password).validate_python(password)
+    await ensure_indexes(db)
+    if await db.users.find_one({"email": email}):
+        return "That email already has an account."
+    await db.users.insert_one(await new_user(email, "Administrator", "admin", password))
+    return f"Admin {email} created."
+
+
+async def seed(db, settings: Settings) -> str:
+    if settings.is_production:
+        return "Refused: demo data must never go into production."
+    if await db.canteens.find_one({}):
+        return "There are canteens already, so nothing was changed."
+    await ensure_indexes(db)
+    data = json.loads(SEED.read_text(encoding="utf-8"))
+    for c in data["canteens"]:
+        doc = storable(CanteenIn(**c).model_dump())  # same checks as the API
+        await db.canteens.insert_one(
+            {"_id": doc.pop("id"), **doc, "active": True, "created_at": utc_now()}
+        )
+    for i in data["menu_items"]:
+        canteen_id = i.pop("canteen_id")
+        doc = storable(MenuItemIn(**i).model_dump())
+        await db.menu_items.insert_one(
+            {
+                "_id": f"item_{uuid4().hex}",
+                "canteen_id": canteen_id,
+                **doc,
+                "archived": False,
+                "created_at": utc_now(),
+            }
+        )
+    people = [("admin@demo.example.com", "Demo Admin", "admin", None, None)]
+    for c in data["canteens"]:
+        people += [
+            (
+                f"manager.{c['id']}@demo.example.com",
+                f"{c['name']} Manager",
+                "manager",
+                c["id"],
+                None,
+            ),
+            (f"crew.{c['id']}@demo.example.com", f"{c['name']} Crew", "crew", c["id"], None),
+        ]
+    people.append(("student@demo.example.com", "Demo Student", "customer", None, "student"))
+    for email, name, role, canteen_id, group in people:
+        user = await new_user(email, name, role, DEMO_PASSWORD, canteen_id, group)
+        await db.users.insert_one(user)
+    return f"Seeded. Sign in as any of these with {DEMO_PASSWORD}:\n" + "\n".join(
+        f"  {p[2]:<9} {p[0]}" for p in people
+    )
+
+
+async def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("create-admin").add_argument("email")
+    commands.add_parser("seed")
+    args = parser.parse_args()
+    settings = Settings()
+    client = connect(settings.mongo_url)
+    db = client[settings.db_name]
+    try:
+        if args.command == "seed":
+            print(await seed(db, settings))
+        else:
+            # Asked, not an argument: arguments stay in the terminal history.
+            print(await create_admin(db, args.email, getpass.getpass("Password: ")))
+    except ValidationError as e:
+        sys.exit("; ".join(x["msg"] for x in e.errors()))
+    finally:
+        await client.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

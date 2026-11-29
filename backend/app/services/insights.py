@@ -114,8 +114,9 @@ def swap_for(dish: dict, menu: list[dict], profile: dict) -> dict | None:
         if not suits(other, profile) or other["price"] > dish["price"]:
             continue
         protein, fibre = n["protein"] - mine_["protein"], n["fiber"] - mine_["fiber"]
-        if protein < 0 or fibre < 0 or (protein < 2 and fibre < 1):
-            continue  # must be better, and worse in nothing
+        heavier = n["fat"] > mine_["fat"] or n["calories"] > mine_["calories"] * 1.05
+        if heavier or protein < 0 or fibre < 0 or (protein < 2 and fibre < 1):
+            continue  # must be better, and worse in nothing (a fried dish is no upgrade)
         score = protein + 2 * fibre + (dish["price"] - other["price"]) / 5
         if not best or score > best[0]:
             why = [f"+{protein:g} g protein"] if protein >= 2 else []
@@ -151,6 +152,10 @@ async def for_plate(ctx: Ctx, user: dict, canteen_id: str, ids: list[str]) -> di
                 return c["saves"]
         return 0
 
+    in_combo = {i for c in combos if set(c["item_ids"]) <= set(ids) for i in c["item_ids"]}
+    if in_combo:  # they already have the good deal: stop selling
+        swaps = [swap_for(i, menu, profile) for i in cart if i["id"] not in in_combo]
+        return {"pairs": [], "swap": next((s for s in swaps if s), None)}
     found: dict[str, dict] = {}
     for r in await rules_for(ctx, canteen_id):
         if r.a in ids and r.b in by_id and ok(by_id[r.b]) and r.b not in found:

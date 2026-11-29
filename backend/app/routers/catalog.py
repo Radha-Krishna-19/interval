@@ -4,8 +4,9 @@ from .. import schemas as s
 from ..deps import AdminActor, CtxDep, KitchenActor, ManagerActor, limit_by_ip
 from ..services import catalog, deals, orders
 
-# Menus are public: anyone may look, only members may order.
-router = APIRouter(tags=["canteens"], dependencies=[limit_by_ip("catalog", 1200, 60)])
+# Menus are public: anyone may look, only members may order. The limit is high because a
+# whole campus can share one IP, and every open menu asks again about once a minute.
+router = APIRouter(tags=["canteens"], dependencies=[limit_by_ip("catalog", 20_000, 60)])
 
 
 def sent(body) -> dict:

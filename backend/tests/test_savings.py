@@ -243,6 +243,17 @@ class TestPlate:
             is None
         )
         assert swap_for(samosa, [samosa, {**sundal, "food_type": "non-veg"}], {}) is None
+        fried = {**sundal, "nutrition": {**sundal["nutrition"], "fat": 20}}
+        assert swap_for(samosa, [samosa, fried], {}) is None
+
+    async def test_stops_selling_once_they_have_the_combo(self, w):
+        a, b, c = await w.item(price=45), await w.item(price=15), await w.item()
+        await combo(w, [a, b], 50)
+        await history(w, [a, c], 9)
+        await history(w, [await w.item()], 9)
+        me = await w.as_()
+        assert (await self.ask(me, a))["pairs"]
+        assert await self.ask(me, a, b) == {"pairs": [], "swap": None}
 
     def test_allergens_win_over_everything(self):
         milk = {"allergens": ["dairy"], "food_type": "veg"}

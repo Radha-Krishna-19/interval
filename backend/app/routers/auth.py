@@ -6,7 +6,7 @@ from ..core.errors import AppError
 from ..deps import AnyActor, CtxDep, CustomerActor, limit_by_ip
 from ..services import accounts, sessions
 
-router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[limit_by_ip("auth", 600, 60)])
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[limit_by_ip("auth", 5000, 60)])
 
 SENT = {"message": "If that address can be used, we've sent an email."}
 

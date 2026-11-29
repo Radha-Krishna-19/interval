@@ -261,8 +261,8 @@ function Kitchens() {
           <div>
             <h3>Your health is not for sale</h3>
             <p>
-              Tell it what you avoid and it never suggests it. Ideas only appear when they add
-              protein or fibre, or save you money, and you can switch them off.
+              Tell it what you avoid and it never suggests it. Every idea gives its real reason,
+              stays inside your budget, and can be switched off for good.
             </p>
           </div>
         </article>
@@ -279,7 +279,7 @@ function Kitchens() {
           <p>Two people can never buy the last dosa, even in the same second.</p>
         </article>
         <article className="clay">
-          <h3>Never a wrong hand-over</h3>
+          <h3>Your food, your code</h3>
           <p>Six digits, five tries, and the kitchen can't see your code.</p>
         </article>
       </div>

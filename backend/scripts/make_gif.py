@@ -9,7 +9,7 @@ folder, target = Path(sys.argv[1]), Path(sys.argv[2])
 files = sorted(folder.glob("*.jpg"))
 times = [int(f.stem.split("-")[1]) for f in files]
 kept, waits = [], []
-for i, f in enumerate(files):
+for i in range(len(files)):
     if kept and times[i] - times[kept[-1]] < 75:  # about 13 pictures a second
         continue
     if kept:

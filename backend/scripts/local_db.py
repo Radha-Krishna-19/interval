@@ -37,7 +37,7 @@ def start(port: int, folder: Path) -> tuple[subprocess.Popen, str]:
         members = [{"_id": 0, "host": f"127.0.0.1:{port}"}]
         direct.admin.command("replSetInitiate", {"_id": "rs0", "members": members})
     except OperationFailure as e:
-        if e.codeName != "AlreadyInitialized":
+        if e.code != 23:  # 23 = already initialized: this is not the first start
             raise
     for _ in range(100):  # wait until it accepts writes
         try:

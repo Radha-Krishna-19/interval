@@ -29,7 +29,7 @@ async function changeTheme(theme, e) {
 
 export function AccountSections() {
   const { user, logout, leave } = useAuth();
-  const { sound } = usePrefs();
+  const { sound, three } = usePrefs();
   const [theme, show] = useState(themeNow);
   const [panel, setPanel] = useState(null);
   const out = useAction(logout);
@@ -74,6 +74,11 @@ export function AccountSections() {
             setPrefs({ sound: on });
             if (on) chime();
           }}
+        />
+        <Switch
+          label="3D counter and token"
+          checked={three}
+          onChange={(on) => setPrefs({ three: on })}
         />
       </section>
       <section className="clay pad stack">

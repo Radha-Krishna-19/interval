@@ -1,0 +1,179 @@
+/* The 3D counter's few words: painted metal signs over the picture. Always the same colours,
+   in light and dark: it is a room, not a page. */
+.walk {
+  position: fixed;
+  inset: 0;
+  background: #23302f;
+  color: #fbf1dc;
+  font-family: Yatra, 'Anek Latin Variable', sans-serif;
+  font-size: 17px;
+}
+.walk-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  outline: 0;
+}
+.walk:not([data-step='counter']) .walk-scroll {
+  overflow: hidden;
+}
+.walk-view {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: clip; /* 'hidden' could still be scrolled by moving the focus */
+  touch-action: pan-y;
+}
+.walk:not([data-step='counter']) .walk-view {
+  touch-action: none;
+  cursor: grab;
+}
+html:has(.walk) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.coin canvas {
+  position: absolute;
+  inset: -35%;
+  width: 170%;
+  height: 170%;
+  pointer-events: none;
+}
+.student:has(.coin) {
+  overflow-x: clip;
+}
+.walk-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.walk-keys button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.walk-keys button:disabled {
+  cursor: default;
+}
+.walk :focus-visible {
+  outline: 3px solid #e2b04a;
+  outline-offset: 3px;
+}
+.walk-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: #23302f;
+  font-size: 24px;
+}
+.walk-top {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 12px;
+}
+.plaque {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 18px 6px;
+  border: 2px solid #fbf1dc;
+  border-radius: 5px;
+  background: #14484d;
+  color: #fbf1dc;
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--t1) var(--out);
+}
+.plaque.red {
+  background: #7c2d20;
+}
+.plaque:active {
+  transform: translateY(2px) scale(0.98);
+}
+.plaque:disabled {
+  background: #3c4443;
+  border-color: #8d9593;
+  color: #d5d9d7;
+  cursor: default;
+}
+.walk-bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #1a0f0bd9 46%);
+  pointer-events: none;
+}
+.walk-bar > * {
+  pointer-events: auto;
+}
+.walk-bar p {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  text-shadow: 0 1px 4px #000;
+}
+.walk-bar .walk-problem {
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: #7c2d20;
+  text-shadow: none;
+}
+.walk-sum {
+  min-width: 2.4em;
+  font-size: 40px;
+  line-height: 1;
+  text-shadow: 0 2px 0 #0007;
+}
+.walk-time {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.walk-time output {
+  min-width: 6.2em;
+  font-size: 24px;
+  line-height: 1.1;
+  text-align: center;
+}
+.walk-time small {
+  display: block;
+  font-size: 15px;
+  color: #e9c77c;
+}
+
+/* the brass token on the order page */
+.coin {
+  position: relative;
+  display: block;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  touch-action: pan-y;
+}
+.coin-key {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}

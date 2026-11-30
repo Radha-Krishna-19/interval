@@ -6,7 +6,12 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const TABLET = { viewport: { width: 1024, height: 768 } };
 
 async function signIn(browser, email, options) {
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({ ...options, three: undefined });
+  // 3D is extra: these stories use the plain screens unless they ask for it.
+  await context.addInitScript((three) => {
+    if (!localStorage.getItem('iv_prefs'))
+      localStorage.setItem('iv_prefs', JSON.stringify({ three }));
+  }, !!options?.three);
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
@@ -32,6 +37,10 @@ async function accessible(page) {
         .map((a) => a.effect.getTiming().iterations === Infinity || a.finished.catch(() => {})),
     ),
   );
+  await accessibleNow(page);
+}
+
+async function accessibleNow(page) {
   const found = await new AxeBuilder({ page }).analyze();
   expect(
     found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`),
@@ -260,4 +269,81 @@ test('no request leaves for another company, and scripts obey the security polic
   await page.goto('/');
   await page.waitForTimeout(1500);
   expect([outside, blocked]).toEqual([[], []]);
+});
+
+test('the 3D counter: same menu, same rules, a real order', async ({ browser }) => {
+  test.setTimeout(150_000); // CI draws 3D without a graphics card
+  const me = await student(browser, { ...PHONE, three: true });
+  await me.goto('/counter/sopanam');
+  await expect(me.locator('.walk canvas')).toBeVisible({ timeout: 60_000 });
+  await expect(me.locator('.walk-wait')).toHaveCount(0, { timeout: 60_000 });
+  await accessibleNow(me);
+
+  const add = (name) => me.getByRole('button', { name: new RegExp(`^Add ${name}`) });
+  await add('Masala Dosa').press('Enter'); // a keyboard works too
+  await add('Filter Coffee').press('Enter');
+  await expect(me.getByRole('button', { name: 'On the tray: 2' })).toBeVisible();
+  await me.getByRole('button', { name: 'To the token window' }).click();
+  await expect(me.getByText('Pay ₹55 at the counter, you save ₹5')).toBeVisible(); // the combo
+  const time = me.locator('.walk-time output');
+  const first = await time.textContent();
+  await me.getByRole('button', { name: 'Later' }).click();
+  await expect(time).not.toHaveText(first);
+  await me.getByRole('button', { name: 'Send the tray' }).click();
+  await me.waitForURL(/\/orders\/order_/, { timeout: 60_000 });
+  await expect(me.locator('.coin canvas')).toBeVisible({ timeout: 60_000 });
+
+  // the kitchen works as always, and the coin follows it
+  const id = me.url().split('/').pop();
+  const label = await me.locator('.coin').getAttribute('aria-label');
+  const token = /Token (\d+)/.exec(label)[1];
+  const cook = await crew(browser);
+  const ticket = cook.locator('.ticket', {
+    has: cook.locator('strong', { hasText: new RegExp(`^${token}$`) }),
+  });
+  await ticket.getByRole('button', { name: 'Start cooking' }).click();
+  await ticket.getByRole('button', { name: 'Mark ready' }).click();
+  const key = me.locator('.coin-key');
+  await expect(key).toContainText('Tap for code', { timeout: 40_000 });
+  await expect(me.locator('.coin')).not.toContainText(/\d \d \d \d/); // not before you ask
+  await key.press('Enter');
+  await expect(key).toContainText(/Your code: \d \d \d \d \d \d/, { timeout: 20_000 });
+  const r = await me.request.get(`/api/orders/${id}`);
+  const { order: made } = await r.json();
+  expect((await key.textContent()).replace(/\D/g, '')).toBe(made.pickup_code);
+  expect(me.problems).toEqual([]);
+});
+
+test('the counter obeys allergies, and the list is there when 3D is off', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const me = await student(browser, { ...PHONE, three: true });
+  const origin = new URL(me.url()).origin;
+  const avoid = (list) =>
+    me.evaluate(
+      async ([o, avoidList]) =>
+        (
+          await fetch(`${o}/api/auth/me/profile`, {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              diet: 'all',
+              avoid: avoidList,
+              monthly_budget: null,
+              ideas: true,
+              show_calories: false,
+            }),
+          })
+        ).status,
+      [origin, list],
+    );
+  expect(await avoid(['dairy'])).toBe(200);
+  await me.goto('/counter/sopanam');
+  const coffee = me.getByRole('button', { name: /^Filter Coffee: has dairy/ });
+  await expect(coffee).toBeDisabled({ timeout: 60_000 });
+  expect(await avoid([])).toBe(200);
+
+  await me.evaluate(() => localStorage.setItem('iv_prefs', JSON.stringify({ three: false })));
+  await me.goto('/counter/sopanam');
+  await me.waitForURL(/\/menu\/sopanam/);
+  await expect(me.getByRole('link', { name: 'Walk the counter' })).toHaveCount(0);
 });

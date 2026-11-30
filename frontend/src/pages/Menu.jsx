@@ -11,6 +11,7 @@ import { describeBreak, nextBreak, opensNext } from '../lib/interval';
 import { useSpin } from '../lib/motion';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { disk } from '../lib/store';
+import { can3d } from '../lib/three';
 import { minutesUntil, span, useNow } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
@@ -132,6 +133,11 @@ function CanteenMenu({ canteen, canteens }) {
             onChange={(e) => setFind(e.target.value)}
           />
         </label>
+        {can3d() && (
+          <Button kind="soft" icon="menu" to={`/counter/${canteen.id}`}>
+            Walk the counter
+          </Button>
+        )}
         <Button kind="soft" icon="bulb" onClick={() => setHelp(true)}>
           Help me choose
         </Button>

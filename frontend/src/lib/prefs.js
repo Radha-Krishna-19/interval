@@ -5,6 +5,7 @@ import { createStore, disk, useStore } from './store';
 const START = {
   favourites: [],
   sound: false,
+  three: true, // the walk-along counter and the brass token
 };
 export const prefs = createStore({ ...START, ...disk.read('iv_prefs', {}) });
 export const usePrefs = () => useStore(prefs);

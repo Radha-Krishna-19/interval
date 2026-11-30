@@ -10,7 +10,8 @@ import { clock, dateText, minutesUntil, span, useNow } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
-import { Token, Track } from '../ui/Token';
+import { Coin } from '../ui/Coin';
+import { Track } from '../ui/Token';
 import { Button, Loaded, Problem, Sheet, toast, useAction } from '../ui/kit';
 
 export function Order() {
@@ -78,7 +79,7 @@ function Ticket({ order, load }) {
         className={`token-wrap ${state?.fresh ? 'printing' : ''}`}
         style={{ viewTransitionName: `token-${order.id.slice(-8)}` }}
       >
-        <Token order={order} canteen={canteen} big />
+        <Coin order={order} canteen={canteen} big />
         {order.status === 'COLLECTED' && (
           <span className={`stamp ${slam ? 'slam' : ''}`} aria-hidden="true">
             Eaten

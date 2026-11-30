@@ -15,15 +15,7 @@ export function StudentShell({ children }) {
   const { data, reload } = useLoad('/orders/mine');
   const count = countOf(cart);
 
-  // Food can become ready while ANY screen is open, so the shell listens, not one page.
-  useLive((m) => {
-    reload();
-    if (m?.status !== 'READY') return;
-    if (prefs.get().sound) chime();
-    navigator.vibrate?.([80, 60, 160]);
-    if (document.visibilityState === 'hidden') notify();
-    else if (!pathname.endsWith(m.order_id)) toast('Your food is ready');
-  });
+  useReadyNews(reload);
 
   return (
     <div className="student">
@@ -75,6 +67,25 @@ export function StudentShell({ children }) {
       )}
     </div>
   );
+}
+
+/** Food can become ready while ANY screen is open, so the shells listen, not one page. */
+function useReadyNews(reload) {
+  const { pathname } = useLocation();
+  useLive((m) => {
+    reload?.();
+    if (m?.status !== 'READY') return;
+    if (prefs.get().sound) chime();
+    navigator.vibrate?.([80, 60, 160]);
+    if (document.visibilityState === 'hidden') notify();
+    else if (!pathname.endsWith(m.order_id)) toast('Your food is ready');
+  });
+}
+
+/** A screen that fills the window (the 3D counter): no header, no tabs. */
+export function BareShell({ children }) {
+  useReadyNews();
+  return <main id="main">{children}</main>;
 }
 
 function notify() {

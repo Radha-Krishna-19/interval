@@ -2,53 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import {
-  EMPTY,
-  canteensOf,
-  cartStore,
-  linesOf,
-  payloadOf,
-  saveCart,
-  totalOf,
-  useCart,
-  withKey,
-} from '../lib/cart';
+import { canteensOf, linesOf, saveCart, totalOf, useCart } from '../lib/cart';
+import { placeOrder, setSlot, useQuote } from '../lib/checkout';
 import { rupees } from '../lib/format';
 import { slotsInBreaks, suggestSlot } from '../lib/interval';
 import { putOnPlate } from '../lib/plate';
 import { clock, useNow } from '../lib/time';
-import { clearCache, useLoad } from '../lib/useLoad';
+import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
 import { Wheel } from '../ui/Wheel';
 import { Button, Empty, FoodMark, Loaded, Roll, Sheet, Stepper, useAction } from '../ui/kit';
-
-const setSlot = (id, start) => {
-  const cart = cartStore.get();
-  saveCart({ ...cart, slots: { ...cart.slots, [id]: start } });
-};
-
-/** The server's price for this cart, asked again whenever the cart changes. */
-function useQuote(cart) {
-  const [state, setState] = useState({ quote: null, error: null });
-  const body = useMemo(() => JSON.stringify(payloadOf(cart)), [cart]);
-  const [again, setAgain] = useState(0);
-  useEffect(() => {
-    const parts = JSON.parse(body).orders;
-    if (!parts.length || parts.some((p) => !p.slot_start)) return setState({});
-    const stop = new AbortController();
-    const wait = setTimeout(() => {
-      api('/orders/quote', { method: 'POST', body: { orders: parts }, signal: stop.signal })
-        .then((quote) => setState({ quote, error: null }))
-        .catch((error) => error.name !== 'AbortError' && setState({ quote: null, error }));
-    }, 250);
-    return () => {
-      clearTimeout(wait);
-      stop.abort(); // an answer about an older cart must not win
-    };
-  }, [body, again]);
-  return { ...state, refresh: () => setAgain((n) => n + 1) };
-}
 
 export function Plate() {
   const cart = useCart();
@@ -60,27 +24,16 @@ export function Plate() {
   const ids = canteensOf(cart);
 
   const { run, busy, error } = useAction(async () => {
-    const ready = withKey(cartStore.get());
-    saveCart(ready); // the key is kept BEFORE sending, so a retry after a crash can't order twice
-    let r;
+    let orders;
     try {
-      r = await api('/orders/checkout', {
-        method: 'POST',
-        body: { ...payloadOf(ready), expected_total: quote.total },
-        headers: { 'idempotency-key': ready.attempt.key },
-      });
+      orders = await placeOrder(quote.total);
     } catch (e) {
-      if (e.code === 'SLOT_UNAVAILABLE' || e.code === 'SLOT_FULL')
-        saveCart({ ...cartStore.get(), slots: {} }); // choose again from fresh times
       refresh();
       throw e;
     } finally {
       setCheckAllergy(false);
     }
-    saveCart(EMPTY);
-    clearCache();
-    navigator.vibrate?.([15, 40, 30]);
-    go(r.orders.length === 1 ? `/orders/${r.orders[0].id}` : '/orders', {
+    go(orders.length === 1 ? `/orders/${orders[0].id}` : '/orders', {
       replace: true,
       viewTransition: true,
       state: { fresh: true },

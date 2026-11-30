@@ -15,3 +15,10 @@
   src: url('./anek-rupee.woff2') format('woff2');
   unicode-range: U+20B9;
 }
+
+/* Yatra One (OFL), drawn after the hand-painted signs of Indian railways: signs and tokens only. */
+@font-face {
+  font-family: Yatra;
+  font-display: swap;
+  src: url('./yatra-one.woff2') format('woff2');
+}

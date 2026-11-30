@@ -17,11 +17,13 @@ import { Login, Register, Join, Forgot, Reset } from './pages/Auth';
 const student = () => import('./pages/student');
 const pick = (name) => lazy(() => student().then((m) => ({ default: m[name] })));
 const StudentShell = pick('StudentShell');
+const BareShell = pick('BareShell');
 const Menu = pick('Menu');
 const Plate = pick('Plate');
 const Orders = pick('Orders');
 const Order = pick('Order');
 const Landing = lazy(() => import('./pages/Landing'));
+const Counter = lazy(() => import('./pages/Counter'));
 const Me = lazy(() => import('./pages/Me'));
 const Plan = lazy(() => import('./pages/Plan'));
 const StaffShell = lazy(() => import('./ui/StaffShell'));
@@ -77,6 +79,7 @@ const TITLES = {
   login: 'Sign in',
   register: 'Join',
   menu: 'Menu',
+  counter: 'The counter',
   plate: 'Your plate',
   orders: 'Orders',
   me: 'You',
@@ -161,6 +164,10 @@ const router = createBrowserRouter([
           { path: '/me', element: <Me /> },
           { path: '/plan', element: <Plan /> },
         ],
+      },
+      {
+        element: <Guard roles={['customer']} shell={BareShell} />,
+        children: [{ path: '/counter/:canteenId', element: <Counter /> }],
       },
       {
         element: <Guard roles={['crew', ...BOSSES]} shell={StaffShell} />,

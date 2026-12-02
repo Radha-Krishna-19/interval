@@ -78,7 +78,7 @@ function Hero({ start, org }) {
             I run a canteen
           </a>
         </div>
-        {org && <p className="small muted">Live at {org}.</p>}
+        {org && <p className="small muted">Set up for {org}.</p>}
       </div>
       <Showcase />
     </section>

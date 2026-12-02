@@ -74,6 +74,24 @@ AnyPassword = Annotated[
 
 
 # ---- accounts ----
+# A 6-digit authenticator code, or a one-time recovery code like "3f9a1-c07be".
+MfaCode = Annotated[str, StringConstraints(pattern=r"^(\d{6}|[0-9a-f]{5}-[0-9a-f]{5})$")]
+
+
+class MfaCodeIn(Body):
+    code: MfaCode
+
+
+class MfaVerifyIn(Body):
+    ticket: Token
+    code: MfaCode
+
+
+class MfaOffIn(Body):
+    password: AnyPassword
+    code: MfaCode
+
+
 class EmailIn(Body):
     email: Email
 

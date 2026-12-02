@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
 
+    # Roles asked to turn on two-step sign-in, e.g. "admin,manager". Empty = optional for all.
+    mfa_roles: str = ""
+
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""

@@ -99,6 +99,7 @@ class TestDefaultDeny:
         ("POST", "/api/auth/register"),
         ("POST", "/api/auth/complete"),
         ("POST", "/api/auth/login"),
+        ("POST", "/api/auth/mfa/verify"),  # guarded by the 5-minute ticket instead
         ("POST", "/api/auth/refresh"),
         ("POST", "/api/auth/logout"),
         ("POST", "/api/auth/forgot-password"),

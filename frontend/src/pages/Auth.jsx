@@ -38,11 +38,43 @@ const form = (run) => (e) => {
 };
 
 export function Login() {
-  const { login } = useAuth();
-  const { run, busy, error } = useAction(({ email, password }) => login(email, password));
+  const { login, verifyMfa } = useAuth();
+  const [ticket, setTicket] = useState('');
+  const first = useAction(async ({ email, password }) => {
+    const r = await login(email, password);
+    if (r?.ticket) setTicket(r.ticket);
+  });
+  const second = useAction(({ code }) => verifyMfa(ticket, code.trim().toLowerCase()));
+  if (ticket) {
+    return (
+      <Gate title="Enter your code">
+        <form key="code" className="stack" onSubmit={form(second.run)}>
+          <p className="muted">
+            Open your authenticator app and type the 6-digit code. Lost your phone? Use one of your
+            recovery codes instead.
+          </p>
+          <Field
+            label="Code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            autoFocus
+          />
+          <Problem error={second.error} />
+          <Button type="submit" className="wide big" busy={second.busy}>
+            Sign in
+          </Button>
+          <button type="button" className="linklike" onClick={() => setTicket('')}>
+            Start again
+          </button>
+        </form>
+      </Gate>
+    );
+  }
   return (
     <Gate title="Welcome back">
-      <form className="stack" onSubmit={form(run)}>
+      <form key="password" className="stack" onSubmit={form(first.run)}>
         <Field label="Email" name="email" type="email" autoComplete="username" required autoFocus />
         <Field
           label="Password"
@@ -51,8 +83,8 @@ export function Login() {
           autoComplete="current-password"
           required
         />
-        <Problem error={error} />
-        <Button type="submit" className="wide big" busy={busy}>
+        <Problem error={first.error} />
+        <Button type="submit" className="wide big" busy={first.busy}>
           Sign in
         </Button>
         <div className="row spread wrap">

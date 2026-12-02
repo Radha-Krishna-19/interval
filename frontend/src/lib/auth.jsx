@@ -57,10 +57,18 @@ export function AuthProvider({ children }) {
       setUser,
       enter,
       leave,
+      // Right password but two-step sign-in is on: no session yet, the code comes next.
       async login(email, password) {
+        const r = await api('/auth/login', { method: 'POST', body: { email, password } });
+        return r.mfa_required ? { ticket: r.ticket } : enter(r.user);
+      },
+      async verifyMfa(ticket, code) {
         return enter(
-          (await api('/auth/login', { method: 'POST', body: { email, password } })).user,
+          (await api('/auth/mfa/verify', { method: 'POST', body: { ticket, code } })).user,
         );
+      },
+      async refreshMe() {
+        return setUser((await api('/auth/me')).user);
       },
       async logout(everywhere = false) {
         await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });

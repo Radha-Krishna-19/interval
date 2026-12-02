@@ -313,3 +313,29 @@
     opacity: 0;
   }
 }
+
+/* two-step sign-in: setup key and recovery codes, easy to select and copy */
+.codes {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--paper-2, rgba(0, 0, 0, 0.06));
+  font:
+    600 1rem/1.7 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.04em;
+  user-select: all;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0.5rem;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 44px;
+}

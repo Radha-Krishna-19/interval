@@ -28,7 +28,7 @@ async function changeTheme(theme, e) {
 }
 
 export function AccountSections() {
-  const { user, logout, leave } = useAuth();
+  const { user, logout, leave, refreshMe } = useAuth();
   const { sound } = usePrefs();
   const [theme, show] = useState(themeNow);
   const [panel, setPanel] = useState(null);
@@ -45,6 +45,32 @@ export function AccountSections() {
     await api('/auth/delete-account', { method: 'POST', body: { password: f.password } });
     leave();
   });
+  const [setup, setSetup] = useState(null); // {secret} while setting up
+  const [codes, setCodes] = useState(null); // recovery codes, shown once
+  const begin = useAction(async () => {
+    setSetup(await api('/auth/mfa/setup', { method: 'POST' }));
+    setPanel('mfa');
+  });
+  const turnOn = useAction(async (f) => {
+    const r = await api('/auth/mfa/enable', { method: 'POST', body: { code: f.code.trim() } });
+    setCodes(r.recovery_codes ?? r.codes ?? []);
+    setSetup(null);
+    await refreshMe();
+  });
+  const turnOff = useAction(async (f) => {
+    await api('/auth/mfa/disable', {
+      method: 'POST',
+      body: { password: f.password, code: f.code.trim().toLowerCase() },
+    });
+    await refreshMe();
+    setPanel(null);
+    toast('Two-step sign-in is off.');
+  });
+  const closeMfa = () => {
+    setPanel(null);
+    setSetup(null);
+    setCodes(null);
+  };
   const form = (run) => (e) => {
     e.preventDefault();
     run(Object.fromEntries(new FormData(e.currentTarget)));
@@ -82,6 +108,17 @@ export function AccountSections() {
         <Button kind="soft" onClick={() => setPanel('password')}>
           Change password
         </Button>
+        {user.role !== 'customer' &&
+          (user.mfa ? (
+            <Button kind="soft" onClick={() => setPanel('mfa-off')}>
+              Turn off two-step sign-in
+            </Button>
+          ) : (
+            <Button kind="soft" busy={begin.busy} onClick={() => begin.run()}>
+              Set up two-step sign-in
+            </Button>
+          ))}
+        <Problem error={begin.error} />
         <Button kind="soft" icon="exit" busy={out.busy} onClick={() => out.run(false)}>
           Sign out
         </Button>
@@ -116,6 +153,55 @@ export function AccountSections() {
           <Problem error={pass.error?.code === 'VALIDATION' ? null : pass.error} />
           <Button type="submit" busy={pass.busy}>
             Change it
+          </Button>
+        </form>
+      </Sheet>
+      <Sheet open={panel === 'mfa'} onClose={closeMfa} title="Two-step sign-in">
+        {codes ? (
+          <div className="stack">
+            <p>
+              Two-step sign-in is on. Save these recovery codes somewhere safe. Each works once if
+              you lose your phone, and they will not be shown again.
+            </p>
+            <pre className="codes">{codes.join('\n')}</pre>
+            <Button onClick={closeMfa}>I have saved them</Button>
+          </div>
+        ) : (
+          <form className="stack" onSubmit={form(turnOn.run)}>
+            <p>
+              In an authenticator app (Google Authenticator, Microsoft Authenticator, Authy), add an
+              account with &ldquo;Enter a setup key&rdquo; and type this key:
+            </p>
+            <pre className="codes" aria-label="Setup key">
+              {setup?.secret}
+            </pre>
+            <Field
+              label="Then type the 6-digit code it shows"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+            />
+            <Problem error={turnOn.error} />
+            <Button type="submit" busy={turnOn.busy}>
+              Turn on
+            </Button>
+          </form>
+        )}
+      </Sheet>
+      <Sheet open={panel === 'mfa-off'} onClose={closeMfa} title="Turn off two-step sign-in?">
+        <form className="stack" onSubmit={form(turnOff.run)}>
+          <Field
+            label="Your password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+          <Field label="A code from your app (or a recovery code)" name="code" required />
+          <Problem error={turnOff.error} />
+          <Button type="submit" kind="bad" busy={turnOff.busy}>
+            Turn off
           </Button>
         </form>
       </Sheet>

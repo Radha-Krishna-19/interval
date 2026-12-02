@@ -155,7 +155,7 @@ function Hours({ rows }) {
   return (
     <section className="clay pad chart">
       <header className="row spread">
-        <h2>Revenue by pickup hour</h2>
+        <h2>Revenue by hour ordered</h2>
         <Button kind="plain" onClick={() => setTable(!table)}>
           {table ? 'Show chart' : 'Show table'}
         </Button>

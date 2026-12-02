@@ -1,10 +1,10 @@
 {
   "name": "Interval",
   "short_name": "Interval",
-  "description": "Order from your canteen before the break starts.",
+  "description": "Order and pay for canteen food, then collect it with a code. No queue.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f1f5ef",
-  "theme_color": "#0f4a2d",
+  "background_color": "#f3eee3",
+  "theme_color": "#f3eee3",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

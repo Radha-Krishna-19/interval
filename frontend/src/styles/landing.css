@@ -34,8 +34,8 @@
   justify-items: center;
   gap: 20px;
   padding: 120px 24px;
-  background: var(--accent);
-  color: #2b1d00;
+  background: var(--bg);
+  color: var(--ink);
 }
 .gap-text {
   display: grid;
@@ -60,11 +60,7 @@
 .gap-text .btn {
   justify-self: start;
 }
-.hero .btn-main {
-  --face: #0f4a2d;
-  --under: #062515;
-  --text: #f1f7ee;
-}
+
 .gap-art {
   position: relative;
   width: min(64vw, 340px);
@@ -94,11 +90,11 @@
   justify-content: space-between;
   gap: 16px;
   padding: 0 24px;
-  background: #0f4a2d;
-  color: #f1f7ee;
+  background: #1b1813;
+  color: #f3eee3;
 }
 .block span {
-  color: #b9d4c0;
+  color: #b9b0a0;
   font-variant-numeric: tabular-nums;
 }
 .block b {
@@ -108,12 +104,12 @@
 }
 .block-a {
   top: 0;
-  border-radius: 0 0 28px 28px;
+  border-radius: 0 0 var(--r-l) var(--r-l);
   animation: part-a 1200ms 250ms cubic-bezier(0.7, 0, 0.1, 1) backwards;
 }
 .block-b {
   bottom: 0;
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--r-l) var(--r-l) 0 0;
   animation: part-b 1200ms 250ms cubic-bezier(0.7, 0, 0.1, 1) backwards;
 }
 @keyframes part-a {
@@ -387,22 +383,6 @@
   font-size: clamp(2rem, 1.2rem + 3vw, 3.4rem);
   font-weight: 800;
   font-stretch: 118%;
-}
-.end .bar-a {
-  animation: breathe-a 4s ease-in-out infinite alternate;
-}
-.end .bar-b {
-  animation: breathe-b 4s ease-in-out infinite alternate;
-}
-@keyframes breathe-a {
-  to {
-    translate: -5px 0;
-  }
-}
-@keyframes breathe-b {
-  to {
-    translate: 5px 0;
-  }
 }
 .foot {
   display: flex;

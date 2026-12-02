@@ -14,25 +14,26 @@
   letter-spacing: -0.02em;
   text-decoration: none;
 }
-.logo-mark .bar {
-  fill: var(--leaf);
-  transition: translate var(--t2) var(--spring);
+.logo-mark .stub {
+  fill: var(--ink);
 }
-.logo-mark .dot {
-  fill: var(--accent);
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: scale var(--t2) var(--spring);
+.logo-mark .tear {
+  stroke: var(--bg);
+  stroke-width: 2.5;
+  stroke-dasharray: 3.2 3.4;
+}
+.logo-mark .num {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.logo-mark {
+  transition: rotate var(--t1) var(--out);
 }
 @media (hover: hover) {
-  .brand:hover .bar-a {
-    translate: -4px 0;
-  }
-  .brand:hover .bar-b {
-    translate: 4px 0;
-  }
-  .brand:hover .dot {
-    scale: 1.25;
+  .brand:hover .logo-mark {
+    rotate: -6deg;
   }
 }
 
@@ -64,8 +65,9 @@
   margin: 0 auto;
   padding: 6px 12px calc(8px + env(safe-area-inset-bottom));
   background: var(--card);
-  border-radius: 24px 24px 0 0;
-  box-shadow: 0 -10px 30px -18px rgb(var(--shade) / 0.5);
+  border: 1.5px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--r-l) var(--r-l) 0 0;
   view-transition-name: tabs;
 }
 .tab {
@@ -90,14 +92,14 @@
   transition: background-color var(--t1);
 }
 .tab-face .icon {
-  transition: transform 380ms var(--spring);
+  transition: transform 240ms var(--out);
 }
 .tab.active {
   color: var(--ink);
 }
 .tab.active .tab-face {
-  background: var(--leaf-deep);
-  color: var(--on-leaf);
+  background: var(--ink);
+  color: var(--bg);
 }
 .tab.active .icon {
   transform: scale(1.06) translateY(-1px);
@@ -114,8 +116,9 @@
   height: 20px;
   padding: 0 5px;
   border-radius: 10px;
+  border: 1.5px solid #1b1813;
   background: var(--accent);
-  color: var(--on-accent);
+  color: #1b1813;
   font-weight: 750;
   font-size: 0.78rem;
   line-height: 20px;
@@ -134,15 +137,13 @@
   max-width: 528px;
   margin: 0 auto;
   padding: 8px 20px 8px 8px;
-  border-radius: 24px;
-  background: var(--leaf-deep);
-  color: var(--on-leaf);
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--bg);
   font-weight: 650;
   line-height: 1.25;
   text-decoration: none;
-  box-shadow:
-    0 4px 0 #072a18,
-    0 20px 30px -18px rgb(0 0 0 / 0.7);
+  box-shadow: 3px 3px 0 var(--accent);
   transform: translateY(160px);
   visibility: hidden;
   transition:
@@ -159,7 +160,7 @@
 .platebar small {
   display: block;
   font-size: 0.9rem;
-  color: var(--on-leaf-2);
+  color: color-mix(in srgb, var(--bg) 72%, transparent);
 }
 .platebar-plate {
   position: relative;

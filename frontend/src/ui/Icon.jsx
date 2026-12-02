@@ -55,10 +55,14 @@ export const Icon = ({ name, size = 22, fill = false }) => (
 );
 
 /** The mark: two classes with a plate in the gap between them. */
+/** A canteen token stub: punched notches and a tear line. Ink on paper, nothing else. */
 export const Logo = ({ size = 34 }) => (
   <svg className="logo-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-    <rect className="bar bar-a" x="6" y="8" width="13" height="48" rx="6.5" />
-    <rect className="bar bar-b" x="45" y="8" width="13" height="48" rx="6.5" />
-    <circle className="dot" cx="32" cy="32" r="10.5" />
+    <path
+      className="stub"
+      d="M10 14h44a4 4 0 0 1 4 4v8.5a5.5 5.5 0 0 0 0 11V46a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4v-8.5a5.5 5.5 0 0 0 0-11V18a4 4 0 0 1 4-4z"
+    />
+    <path className="tear" d="M43 19v26" />
+    <path className="num" d="M21 24h6v16M21 40h12" />
   </svg>
 );

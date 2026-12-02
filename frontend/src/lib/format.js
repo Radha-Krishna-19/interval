@@ -3,7 +3,7 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('
 
 export const STATUS = {
   PAYING: 'Waiting for payment',
-  PLACED: 'Order received',
+  PLACED: 'Paid. In the queue',
   PREPARING: 'Being cooked',
   READY: 'Ready to collect',
   COLLECTED: 'Collected',

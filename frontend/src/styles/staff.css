@@ -1,3 +1,29 @@
+/* ---- the kitchen is always dark: hot, bright room, read from a metre away ---- */
+.staff.kitchen-mode {
+  color-scheme: dark;
+  --bg: #12100c;
+  --bg-2: #1d1a14;
+  --card: #221e18;
+  --card-2: #2b261e;
+  --ink: #fbf6ea;
+  --ink-2: #c9bfad;
+  --line: #3d372d;
+  --rule: #fbf6ea;
+  --leaf: #7fd09a;
+  --leaf-deep: #2d6b47;
+  --on-leaf: #fbf6ea;
+  --bad: #ff9c84;
+  --bad-bg: #3d1e15;
+  --good: #8fd6a6;
+  --good-bg: #1b3326;
+  --warn-bg: #3d2f0c;
+  --warn: #ffd57a;
+  --print: 3px 3px 0 #000;
+  --print-s: 2px 2px 0 #000;
+  background: var(--bg);
+  color: var(--ink);
+}
+
 /* ---- rail on the side (bottom bar on a phone) ---- */
 .staff {
   display: grid;
@@ -14,7 +40,7 @@
   inset: auto 0 0;
   display: flex;
   background: var(--card);
-  box-shadow: 0 -10px 30px -18px rgb(var(--shade) / 0.5);
+  border-top: 1.5px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .rail .brand,
@@ -45,7 +71,7 @@
   background: var(--bad);
 }
 .online.yes i {
-  background: #2f9a5c;
+  background: var(--good);
 }
 @media (min-width: 900px) {
   .staff {
@@ -64,7 +90,8 @@
     gap: 20px;
     padding: 20px 16px;
     box-shadow: none;
-    border-right: 1px solid var(--line);
+    border-top: 0;
+    border-right: 1.5px solid var(--line);
   }
   .rail .brand,
   .rail .online {
@@ -102,8 +129,8 @@
 .picker {
   min-height: 44px;
   padding: 8px 14px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
+  border: 1.5px solid var(--ink-2);
+  border-radius: var(--r-s);
   background: var(--card);
   font-weight: 620;
 }
@@ -182,23 +209,24 @@
   display: grid;
   gap: 12px;
   padding: 16px;
-  border-left: 8px solid var(--line);
-  animation: ticket-in 420ms var(--out);
+  border-width: 2px;
+  animation: ticket-in 320ms var(--out);
 }
 @keyframes ticket-in {
   from {
-    transform: translateY(-18px);
+    transform: translateY(-12px);
     opacity: 0;
   }
 }
 .ticket.soon {
-  border-left-color: var(--accent);
+  border-color: var(--accent);
 }
 .ticket.late {
-  border-left-color: var(--bad);
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad-bg) 70%, var(--card));
 }
 .ticket.t-READY {
-  border-left-color: var(--leaf);
+  border-color: var(--leaf);
 }
 .ticket strong {
   font-size: 2.7rem;
@@ -548,12 +576,15 @@ thead th {
   gap: 3vh;
   min-height: 100dvh;
   padding: 3vh 3vw;
-  background: #0f4a2d;
-  color: #f1f7ee;
+  background: #15130f;
+  color: #f3eee3;
   font-size: clamp(1rem, 2vw, 2rem);
 }
-.wall .logo-mark .bar {
-  fill: #f1f7ee;
+.wall .logo-mark .stub {
+  fill: #f3eee3;
+}
+.wall .logo-mark :is(.tear, .num) {
+  stroke: #15130f;
 }
 .wall > header {
   font-weight: 700;
@@ -568,12 +599,14 @@ thead th {
 }
 .wall section {
   padding: 3vh 2.5vw;
-  border-radius: 32px;
-  background: #0a3a22;
+  border-radius: 20px;
+  border: 3px solid #3a352c;
+  background: #1f1c17;
 }
 .wall .wall-ready {
-  background: #ffb31a;
-  color: #2b1d00;
+  border-color: #f3b419;
+  background: #f3b419;
+  color: #1b1813;
 }
 .wall ul {
   display: flex;

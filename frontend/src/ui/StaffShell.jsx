@@ -1,4 +1,5 @@
 import '../styles/staff.css';
+import { useLocation } from 'react-router';
 import { useAuth } from '../lib/auth';
 import { useLive, useOnline } from '../lib/live';
 import { Brand, Tab } from './Brand';
@@ -6,9 +7,10 @@ import { Brand, Tab } from './Brand';
 export default function StaffShell({ children }) {
   const { user } = useAuth();
   const online = useOnline();
+  const { pathname } = useLocation();
   useLive(() => {}); // keeps the connection open on every staff screen
   return (
-    <div className="staff">
+    <div className={`staff ${pathname === '/kitchen' ? 'kitchen-mode' : ''}`}>
       <nav className="rail" aria-label="Main">
         <Brand to="/kitchen" />
         <div className="rail-links">

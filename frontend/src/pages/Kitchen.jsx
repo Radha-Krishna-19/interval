@@ -246,7 +246,7 @@ function TicketCard({ order, verb, onGo, onDrop }) {
             {order.status === 'READY'
               ? `ready ${span(-minutesUntil(order.history.at(-1).at, now))} ago`
               : heat === 'late'
-                ? `late by ${span(-min)}`
+                ? `late by ${span(Math.max(1, -min))}`
                 : `ordered ${span(Math.max(0, waited))} ago`}
           </small>
         </span>

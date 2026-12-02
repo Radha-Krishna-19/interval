@@ -32,6 +32,7 @@ const Canteen = lazy(() => import('./pages/Canteen'));
 const People = lazy(() => import('./pages/People'));
 const Sales = lazy(() => import('./pages/Sales'));
 const Growth = lazy(() => import('./pages/Growth'));
+const Status = lazy(() => import('./pages/Status'));
 const Wall = lazy(() => import('./pages/Wall'));
 
 const bars = <Skeleton n={4} className="page" />;
@@ -171,6 +172,7 @@ const router = createBrowserRouter([
         element: <Guard roles={BOSSES} shell={StaffShell} />,
         children: [
           { path: '/manage/sales', element: <Sales /> },
+          { path: '/manage/status', element: <Status /> },
           { path: '/manage/growth', element: <Growth /> },
           { path: '/manage/menu', element: <ManageMenu /> },
           { path: '/manage/canteen', element: <Canteen /> },

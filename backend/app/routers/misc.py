@@ -10,7 +10,7 @@ from .. import schemas as s
 from ..core.errors import AppError
 from ..core.metrics import CONTENT_TYPE
 from ..deps import CtxDep, CustomerActor, ManagerActor
-from ..services import insights, reports, staff
+from ..services import insights, reports, staff, status
 
 router = APIRouter()
 
@@ -30,6 +30,12 @@ async def metrics(ctx: CtxDep, authorization: Annotated[str, Header()] = ""):
     if not want or not hmac.compare_digest(given.encode(), want.encode()):
         raise AppError(401, "UNAUTHENTICATED", "Not signed in")
     return Response(await ctx.metrics.render(ctx), media_type=CONTENT_TYPE)
+
+
+@router.get("/status", tags=["staff"])
+async def live_status(ctx: CtxDep, actor: ManagerActor):
+    """Orders at each stage, estimate accuracy and refunds waiting: the manager's live check-up."""
+    return await status.snapshot(ctx, actor)
 
 
 @router.get("/config", tags=["health"])

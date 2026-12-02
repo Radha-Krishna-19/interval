@@ -25,6 +25,9 @@ export default function StaffShell({ children }) {
               <Tab to="/manage/sales" icon="chart">
                 Sales
               </Tab>
+              <Tab to="/manage/status" icon="pulse">
+                Status
+              </Tab>
               <Tab to="/manage/growth" icon="bulb">
                 Growth
               </Tab>

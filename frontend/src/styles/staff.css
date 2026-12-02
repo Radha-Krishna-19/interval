@@ -662,3 +662,31 @@ thead th {
     grid-area: 1 / 3;
   }
 }
+
+/* Status page */
+.status-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+.status-stages dt {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.status-stages dd {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.status-ok::before {
+  content: '✓ ';
+}
+ul.status-alert {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.status-alert li::marker {
+  content: '! ';
+  font-weight: 700;
+}

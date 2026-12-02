@@ -19,6 +19,9 @@ from .core.context import utc_now
 from .core.db import connect, ensure_indexes
 from .core.security import hash_password
 from .ops import reports as ops_reports
+from .ops.backup import backup as backup_to
+from .ops.backup import prune, restore
+from .ops.backup import read as read_backup
 from .ops.sync import copy_from_mongo, create_tables
 from .schemas import CanteenIn, Email, MenuItemIn, Password
 from .services.catalog import storable
@@ -106,6 +109,14 @@ async def main() -> None:
     commands.add_parser("create-admin").add_argument("email")
     commands.add_parser("seed")
     commands.add_parser("ops-sync")
+    save = commands.add_parser("backup")
+    save.add_argument("folder", type=Path)
+    save.add_argument("--keep-days", type=int, default=14)
+    check = commands.add_parser("backup-check")
+    check.add_argument("file", type=Path)
+    back = commands.add_parser("restore")
+    back.add_argument("file", type=Path)
+    back.add_argument("--into", required=True, help="name of a NEW, empty database")
     report = commands.add_parser("ops-report")
     report.add_argument("name", choices=sorted(ops_reports.REPORTS))
     report.add_argument("--days", type=int, default=30)
@@ -116,6 +127,16 @@ async def main() -> None:
     try:
         if args.command == "seed":
             print(await seed(db, settings))
+        elif args.command == "backup":
+            made = await backup_to(db, args.folder)
+            gone = prune(args.folder, args.keep_days)
+            print(f"wrote {made.name}; removed {len(gone)} old backup(s)")
+        elif args.command == "backup-check":
+            manifest, _ = read_backup(args.file)
+            print(json.dumps({k: v["documents"] for k, v in manifest["collections"].items()}))
+        elif args.command == "restore":
+            done = await restore(client[args.into], args.file)
+            print(f"restored into {args.into}: {done}")
         elif args.command == "ops-sync":
             engine = create_engine(settings.ops_database_url)
             create_tables(engine)

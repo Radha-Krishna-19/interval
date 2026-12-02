@@ -16,7 +16,7 @@ export default function Wall() {
     <main className="wall" id="main">
       <header className="row spread">
         <p className="row">
-          <Logo size={44} /> <b>{name}</b>
+          <Logo size={44} open /> <b>{name}</b>
         </p>
         <time className="num">{clock(now)}</time>
       </header>

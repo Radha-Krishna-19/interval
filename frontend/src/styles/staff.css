@@ -580,11 +580,8 @@ thead th {
   color: #f3eee3;
   font-size: clamp(1rem, 2vw, 2rem);
 }
-.wall .logo-mark .stub {
-  fill: #f3eee3;
-}
-.wall .logo-mark :is(.tear, .num) {
-  stroke: #15130f;
+.wall .logo {
+  color: #f3eee3;
 }
 .wall > header {
   font-weight: 700;

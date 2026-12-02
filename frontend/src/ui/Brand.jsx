@@ -2,9 +2,8 @@ import { Link, NavLink } from 'react-router';
 import { Icon, Logo } from './Icon';
 
 export const Brand = ({ to = '/' }) => (
-  <Link to={to} className="brand" viewTransition>
+  <Link to={to} className="brand" viewTransition aria-label="Interval, home">
     <Logo />
-    <span>Interval</span>
   </Link>
 );
 

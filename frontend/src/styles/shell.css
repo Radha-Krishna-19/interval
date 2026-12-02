@@ -14,26 +14,49 @@
   letter-spacing: -0.02em;
   text-decoration: none;
 }
-.logo-mark .stub {
-  fill: var(--ink);
+/* Wordmark: the fork-and-spoon t on its own; "in" and "erval" unfold on hover. */
+.logo {
+  display: inline-flex;
+  align-items: flex-end;
+  color: var(--ink);
+  line-height: 0;
 }
-.logo-mark .tear {
-  stroke: var(--bg);
-  stroke-width: 2.5;
-  stroke-dasharray: 3.2 3.4;
+.logo svg {
+  display: block;
+  height: 1em;
+  fill: currentColor;
+  overflow: visible;
 }
-.logo-mark .num {
-  fill: none;
-  stroke: var(--bg);
-  stroke-width: 5;
-  stroke-linejoin: round;
+.logo .lx {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns 0.55s var(--out);
 }
-.logo-mark {
-  transition: rotate var(--t1) var(--out);
+.logo .lx > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.logo .lx svg {
+  transition: opacity 0.3s var(--out);
 }
 @media (hover: hover) {
-  .brand:hover .logo-mark {
-    rotate: -6deg;
+  .logo:not(.is-open) .lx {
+    grid-template-columns: 0fr;
+  }
+  .logo:not(.is-open) .lx svg {
+    opacity: 0;
+  }
+  .brand:is(:hover, :focus-visible) .logo .lx {
+    grid-template-columns: 1fr;
+  }
+  .brand:is(:hover, :focus-visible) .logo .lx svg {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo .lx,
+  .logo .lx svg {
+    transition: none;
   }
 }
 

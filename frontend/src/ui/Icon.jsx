@@ -1,3 +1,4 @@
+import { LOGO } from './logoPaths';
 // Our own small icon set: one stroke width, round ends, no icon library to download.
 const PATHS = {
   menu: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
@@ -56,13 +57,31 @@ export const Icon = ({ name, size = 22, fill = false }) => (
 
 /** The mark: two classes with a plate in the gap between them. */
 /** A canteen token stub: punched notches and a tear line. Ink on paper, nothing else. */
-export const Logo = ({ size = 34 }) => (
-  <svg className="logo-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-    <path
-      className="stub"
-      d="M10 14h44a4 4 0 0 1 4 4v8.5a5.5 5.5 0 0 0 0 11V46a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4v-8.5a5.5 5.5 0 0 0 0-11V18a4 4 0 0 1 4-4z"
-    />
-    <path className="tear" d="M43 19v26" />
-    <path className="num" d="M21 24h6v16M21 40h12" />
+const Part = ({ part, k }) => (
+  <svg
+    className={`lg-${k}`}
+    viewBox={`0 ${-LOGO.asc} ${part.w} ${LOGO.h}`}
+    style={{ width: `${part.w / LOGO.h}em` }}
+    aria-hidden="true"
+  >
+    <g transform="scale(1,-1)" dangerouslySetInnerHTML={{ __html: part.g }} />
   </svg>
+);
+
+/** The wordmark: "in" and "erval" fold away so only the fork-and-spoon t shows,
+ *  and slide back out on hover or focus (see .logo in shell.css). */
+export const Logo = ({ size = 34, open = false }) => (
+  <span className={`logo${open ? ' is-open' : ''}`} style={{ fontSize: size }}>
+    <span className="lx">
+      <span>
+        <Part part={LOGO.in} k="in" />
+      </span>
+    </span>
+    <Part part={LOGO.t} k="t" />
+    <span className="lx">
+      <span>
+        <Part part={LOGO.erval} k="erval" />
+      </span>
+    </span>
+  </span>
 );

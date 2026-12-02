@@ -9,8 +9,10 @@ from .core.config import Settings
 from .core.context import Ctx
 from .core.db import connect, ensure_indexes
 from .core.errors import install_error_handlers
+from .core.logs import setup as setup_logs
 from .core.mailer import ConsoleMailer, SmtpMailer
 from .core.middleware import Guard
+from .core.observe import Observe
 from .routers import auth, catalog, misc, orders, payments
 from .services.gateway import gateway_for
 from .services.realtime import Realtime
@@ -46,10 +48,11 @@ def build(ctx: Ctx):
         mount_website(app, Path(ctx.settings.web_dir))
     st = ctx.settings
     guarded = Guard(app, st.origins, st.is_production, razorpay=st.payments == "razorpay")
-    return app, ctx.realtime.wrap(guarded)
+    return app, ctx.realtime.wrap(Observe(guarded, ctx.metrics))
 
 
 def create():
+    setup_logs()
     settings = Settings()
     client = connect(settings.mongo_url)
     mailer = SmtpMailer(settings) if settings.is_production else ConsoleMailer()

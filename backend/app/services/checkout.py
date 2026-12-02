@@ -251,6 +251,18 @@ async def checkout(
             orders, payment, replayed = await s.with_transaction(work)
     except DuplicateKeyError:
         return await already(), await payments.open_at_gateway(ctx, await payment_for()), True
+    except AppError as e:
+        # Counted here, after the transaction gave up: inside it, a retry would count twice.
+        reason = {"KITCHEN_BUSY": "kitchen_busy", "ITEMS_UNAVAILABLE": "sold_out"}.get(e.code)
+        if reason:
+            # KITCHEN_BUSY names the canteen that said no; a sold-out dish can be in any part.
+            named = [d["canteen_id"] for d in e.details or [] if "canteen_id" in d]
+            for cid in named or [p["canteen_id"] for p in parts]:
+                ctx.metrics.turned_away.labels(cid, reason).inc()
+        raise
+    if not replayed:
+        for o in orders:
+            ctx.metrics.orders.labels(o["canteen_id"]).inc()
     try:
         payment = await payments.open_at_gateway(ctx, payment)
     except AppError:

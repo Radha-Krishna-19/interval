@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .config import Settings
+from .metrics import Metrics
 from .ratelimit import RateLimiter
 
 
@@ -24,3 +25,4 @@ class Ctx:
     realtime: Any = None
     gateway: Any = None  # the payment gateway; tests may put a fake one here
     cache: dict = field(default_factory=dict)
+    metrics: Metrics = field(default_factory=Metrics)

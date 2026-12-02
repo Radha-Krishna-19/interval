@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
 
+    # Secret that lets Prometheus read /api/metrics. Empty = the endpoint refuses everyone.
+    metrics_token: str = ""
+
     # Roles asked to turn on two-step sign-in, e.g. "admin,manager". Empty = optional for all.
     mfa_roles: str = ""
 
@@ -70,6 +73,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Only Razorpay TEST keys (rzp_test_...) are allowed: no real money"
                 )
+        if self.metrics_token and len(self.metrics_token) < 24:
+            raise ValueError("METRICS_TOKEN must be at least 24 characters")
         if not self.origins or "*" in self.origins:
             raise ValueError("WEB_ORIGINS must list exact origins, never *")
         if self.is_production:

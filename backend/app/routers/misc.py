@@ -1,11 +1,14 @@
 """Staff management, reports, plate suggestions and the health check."""
 
+import hmac
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Header, Query, Response
 
 from .. import schemas as s
+from ..core.errors import AppError
+from ..core.metrics import CONTENT_TYPE
 from ..deps import CtxDep, CustomerActor, ManagerActor
 from ..services import insights, reports, staff
 
@@ -16,6 +19,17 @@ router = APIRouter()
 async def health(ctx: CtxDep):
     await ctx.db.command("ping")
     return {"ok": True}
+
+
+@router.get("/metrics", include_in_schema=False)
+async def metrics(ctx: CtxDep, authorization: Annotated[str, Header()] = ""):
+    """For Prometheus only. A bearer token, never a login: Prometheus is a program, not a person."""
+    want = ctx.settings.metrics_token
+    given = authorization.removeprefix("Bearer ").strip()
+    # No token configured = nobody gets in (an empty secret must never match an empty header).
+    if not want or not hmac.compare_digest(given.encode(), want.encode()):
+        raise AppError(401, "UNAUTHENTICATED", "Not signed in")
+    return Response(await ctx.metrics.render(ctx), media_type=CONTENT_TYPE)
 
 
 @router.get("/config", tags=["health"])

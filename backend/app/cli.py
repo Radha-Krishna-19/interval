@@ -18,6 +18,7 @@ from .core.config import Settings
 from .core.context import utc_now
 from .core.db import connect, ensure_indexes
 from .core.security import hash_password
+from .ops import incident
 from .ops import reports as ops_reports
 from .ops.backup import backup as backup_to
 from .ops.backup import prune, restore
@@ -109,6 +110,8 @@ async def main() -> None:
     commands.add_parser("create-admin").add_argument("email")
     commands.add_parser("seed")
     commands.add_parser("ops-sync")
+    ticket = commands.add_parser("incident", help="draft a ticket from Prometheus' firing alerts")
+    ticket.add_argument("alerts_json", type=Path, help="saved output of Prometheus /api/v1/alerts")
     save = commands.add_parser("backup")
     save.add_argument("folder", type=Path)
     save.add_argument("--keep-days", type=int, default=14)
@@ -137,6 +140,10 @@ async def main() -> None:
         elif args.command == "restore":
             done = await restore(client[args.into], args.file)
             print(f"restored into {args.into}: {done}")
+        elif args.command == "incident":
+            payload = json.loads(args.alerts_json.read_text())
+            made = incident.triage(incident.parse_alerts(payload))
+            print(incident.render(made) if made else "Nothing is firing.")
         elif args.command == "ops-sync":
             engine = create_engine(settings.ops_database_url)
             create_tables(engine)

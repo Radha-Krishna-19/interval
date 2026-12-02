@@ -68,7 +68,7 @@ export function StudentShell({ children }) {
               </small>
             </span>
             <span className="go">
-              Pick a time <Icon name="next" size={20} />
+              See plate <Icon name="next" size={20} />
             </span>
           </Link>
         </aside>

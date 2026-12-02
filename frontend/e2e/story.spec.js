@@ -45,9 +45,19 @@ async function order(page, dishes = ['Masala Dosa']) {
       .getByRole('button', { name: `Add ${d}` })
       .last()
       .click();
-  await page.getByRole('link', { name: /Pick a time/ }).click();
-  await page.getByRole('button', { name: 'Place order' }).click();
+  await page.getByRole('link', { name: /See plate/ }).click();
+  await page.getByRole('button', { name: /^Pay ₹/ }).click();
   await page.waitForURL(/\/orders\/order_/);
+  await pay(page);
+}
+
+/** The test-mode gateway's sheet: what a real UPI or card screen stands in for. */
+async function pay(page) {
+  await page
+    .locator('.pay-sheet')
+    .getByRole('button', { name: /^Pay ₹/ })
+    .click();
+  await expect(page.locator('.track .now')).toContainText('Paid');
 }
 
 test('one lunch: menu to empty plate, live on both screens', async ({ browser }) => {
@@ -55,7 +65,7 @@ test('one lunch: menu to empty plate, live on both screens', async ({ browser })
   await me.goto('/menu/sopanam');
   await me.getByRole('button', { name: 'Add Masala Dosa' }).last().click();
   await expect(me.locator('.platebar')).toContainText('1 dish');
-  await me.getByRole('link', { name: /Pick a time/ }).click();
+  await me.getByRole('link', { name: /See plate/ }).click();
 
   // "people also order", and the combo takes itself off
   await expect(me.getByText(/of people who order Masala Dosa add this/)).toBeVisible();
@@ -63,10 +73,13 @@ test('one lunch: menu to empty plate, live on both screens', async ({ browser })
   await expect(me.getByText('Dosa and coffee')).toBeVisible();
   await expect(me.locator('.bill-total')).toContainText('₹55'); // 45 + 15 - 5
   await expect(me.getByText(/You save/)).toContainText('₹5');
+  await expect(me.getByText(/no refund/)).toBeVisible(); // the rule, before paying
   await accessible(me);
-  await me.getByRole('button', { name: 'Place order' }).click();
+  await me.getByRole('button', { name: 'Pay ₹55' }).click();
   await me.waitForURL(/\/orders\/order_/);
-  await expect(me.locator('.track .now')).toContainText('Received');
+  await expect(me.getByText('Test mode.')).toBeVisible();
+  await accessible(me);
+  await pay(me);
   const token = (await me.locator('.token strong').first().textContent()).trim();
 
   const cook = await crew(browser);
@@ -76,7 +89,7 @@ test('one lunch: menu to empty plate, live on both screens', async ({ browser })
   await ticket.getByRole('button', { name: 'Start cooking' }).click();
   await expect(me.locator('.track .now')).toContainText('Cooking'); // nobody reloaded
   await cook.getByRole('button', { name: 'Undo' }).click();
-  await expect(me.locator('.track .now')).toContainText('Received');
+  await expect(me.locator('.track .now')).toContainText('Paid');
   await ticket.getByRole('button', { name: 'Start cooking' }).click();
   await ticket.getByRole('button', { name: 'Mark ready' }).click();
 
@@ -116,8 +129,8 @@ test('losing the reply never orders twice', async ({ browser }) => {
   const before = await me.locator('.token').count();
   await me.goto('/menu/sopanam');
   await me.getByRole('button', { name: 'Add Upma' }).last().click();
-  await me.getByRole('link', { name: /Pick a time/ }).click();
-  await me.getByRole('button', { name: 'Place order' }).waitFor();
+  await me.getByRole('link', { name: /See plate/ }).click();
+  await me.getByRole('button', { name: /^Pay ₹/ }).waitFor();
   let dropped = false;
   await me.route('**/orders/checkout', async (route) => {
     if (dropped) return route.continue();
@@ -125,48 +138,43 @@ test('losing the reply never orders twice', async ({ browser }) => {
     await route.fetch(); // the server DID take the order...
     await route.abort(); // ...but the answer never reached the phone
   });
-  await me.getByRole('button', { name: 'Place order' }).click();
+  await me.getByRole('button', { name: /^Pay ₹/ }).click();
   await expect(me.getByText("Can't reach the server")).toBeVisible();
-  await me.getByRole('button', { name: 'Place order' }).click();
+  await me.getByRole('button', { name: /^Pay ₹/ }).click();
   await me.waitForURL(/\/orders\/order_/);
+  await pay(me);
   await me.goto('/orders');
   await expect(me.locator('.token')).toHaveCount(before + 1);
   await me.locator('.token-link').first().click();
   await me.getByRole('button', { name: 'Cancel order' }).click();
   await me.getByRole('button', { name: 'Yes, cancel it' }).click();
   await expect(me.getByRole('heading', { name: /You cancelled/ })).toBeVisible();
+  await expect(me.getByText(/refunded to how you paid/)).toBeVisible();
 });
 
-test('breaks and allergies shape the app', async ({ browser }) => {
+test('diet choice and the live queue shape the menu', async ({ browser }) => {
   const me = await student(browser);
   await me.goto('/me');
-  await me.getByLabel('From').fill('00:05');
-  await me.getByLabel('To').fill('23:50');
-  for (const d of ['Sat', 'Sun'])
-    await me.locator('#breaks').getByRole('button', { name: d, exact: true }).click();
-  await me.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(me.locator('.break-tag')).toHaveCount(7);
-  await me.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(me.getByText(/overlaps/)).toBeVisible();
-  await me.getByRole('button', { name: 'dairy' }).click();
-  await expect(me.getByRole('button', { name: 'dairy' })).toHaveAttribute('aria-pressed', 'true');
+  await me.getByRole('button', { name: 'Veg only' }).click();
+  await expect(me.getByRole('button', { name: 'Veg only' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await accessible(me);
 
-  await me.goto('/menu/sopanam');
-  await expect(me.locator('.strip')).toContainText('Interval');
-  await expect(me.getByRole('button', { name: 'Add Filter Coffee' })).toHaveCount(0);
-  await me.getByRole('button', { name: /hidden by your food choices/ }).click();
-  await me.getByRole('button', { name: 'Add Filter Coffee' }).first().click();
+  await me.goto('/menu/mba');
+  await expect(me.locator('.strip')).toContainText(/queue|before your order starts|full/);
+  await expect(me.getByRole('button', { name: 'Add Chicken Biryani' })).toHaveCount(0);
+  await me.getByRole('button', { name: /hidden by your diet choice/ }).click();
+  await expect(me.getByRole('button', { name: 'Add Chicken Biryani' }).first()).toBeVisible();
   await accessible(me);
-  await me.getByRole('link', { name: /Pick a time/ }).click();
-  await expect(me.getByText('Filter Coffee contains dairy')).toBeVisible();
-  await me.getByRole('button', { name: 'Place order' }).click();
-  await expect(me.getByRole('button', { name: 'Order it anyway' })).toBeVisible();
-  await me.getByRole('button', { name: 'Go back' }).click();
 
   await me.goto('/me');
-  await me.getByRole('button', { name: 'dairy' }).click();
-  await expect(me.getByRole('button', { name: 'dairy' })).toHaveAttribute('aria-pressed', 'false');
+  await me.getByRole('button', { name: 'Everything' }).click();
+  await expect(me.getByRole('button', { name: 'Everything' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 test('manager: a combo from an idea, a new dish, and no way into admin pages', async ({

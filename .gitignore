@@ -34,3 +34,4 @@ venv/
 CLAUDE.md
 PLAN.md
 private/
+deploy/monitoring/metrics_token

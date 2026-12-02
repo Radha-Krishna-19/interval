@@ -1,0 +1,58 @@
+# Alert rules: each one is a question Prometheus asks every 15 seconds. When the answer
+# stays "yes" for the `for:` time, the alert fires. Thresholds are starting points to tune.
+groups:
+  - name: interval
+    rules:
+      - alert: AppDown
+        expr: up{job="interval"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Interval is not answering"
+          cause: "The app is stopped, crashed, or the metrics token is wrong."
+
+      - alert: HighErrorRate
+        # 5xx answers as a share of all answers over the last 5 minutes.
+        expr: |
+          sum(rate(interval_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(interval_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than 5% of requests are failing"
+          cause: "A server error: the database, the payment gateway, or a bug."
+
+      - alert: SlowRequests
+        # 95 of every 100 requests finish faster than this number.
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(interval_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "The slowest 5% of requests take over 1 second"
+          cause: "The database is slow, or the server is overloaded."
+
+      - alert: KitchenTurningPeopleAway
+        expr: increase(interval_orders_rejected_total{reason="kitchen_busy"}[15m]) > 5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "A kitchen refused more than 5 orders in 15 minutes"
+          cause: "More orders than the cooks can serve. Add lanes or raise the wait limit."
+
+      - alert: ReadyTimeEstimateOff
+        expr: interval_estimate_on_time_ratio < 0.6
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Fewer than 60% of orders were ready inside their promised range"
+          cause: "Cooking times changed, so the learned estimate is out of date."
+
+      - alert: RefundsStuck
+        expr: interval_refunds_pending > 0
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "A refund has been waiting more than 15 minutes"
+          cause: "The payment gateway is rejecting or not answering refund calls."

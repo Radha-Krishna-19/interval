@@ -78,6 +78,16 @@ jobs:
         run: |
           docker build -q -t interval .
           if docker run --rm -e ENV=production -e MONGO_URL=mongodb://x -e SECRET_KEY=short             -e EMAIL_DOMAINS=a.edu=student interval; then echo "unsafe settings accepted"; exit 1; fi
-          docker run -d --name app --network host -e ENV=test -e PORT=8200             -e MONGO_URL="mongodb://127.0.0.1:27017/?replicaSet=rs0"             -e SECRET_KEY=only-for-this-ci-run-0123456789abcdef             -e EMAIL_DOMAINS=a.edu=student -e WEB_ORIGINS=http://localhost:8200 interval
+          docker run -d --name app --network host -e ENV=test -e PORT=8200             -e MONGO_URL="mongodb://127.0.0.1:27017/?replicaSet=rs0"             -e SECRET_KEY=only-for-this-ci-run-0123456789abcdef             -e EMAIL_DOMAINS=a.edu=student -e WEB_ORIGINS=http://localhost:8200             -e METRICS_TOKEN=ci-metrics-token-0123456789abcdef interval
           for i in $(seq 30); do curl -sf localhost:8200/api/health && break; sleep 1; done
           curl -sf localhost:8200/ | grep -q '<div id="root">'
+          # the metrics endpoint refuses without the token and serves the numbers with it
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8200/api/metrics)" = 401
+          curl -sf -H "Authorization: Bearer ci-metrics-token-0123456789abcdef" localhost:8200/api/metrics | grep -q interval_http_requests_total
+
+      - name: Monitoring configuration is valid
+        run: |
+          echo ci-metrics-token-0123456789abcdef > deploy/monitoring/metrics_token
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/etc/prometheus:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/monitoring:/etc/prometheus:ro" prom/prometheus:v3.5.0 check rules /etc/prometheus/alerts.yml
+          python3 -c "import json; json.load(open('deploy/monitoring/grafana/dashboards/interval.json'))"

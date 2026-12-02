@@ -16,6 +16,16 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      mysql:  # a real MySQL, so the report SQL is proven on the database it is written for
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+          MYSQL_DATABASE: interval_ops
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-root-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,6 +60,13 @@ jobs:
         env:
           TEST_MONGO_URL: mongodb://127.0.0.1:27017/?replicaSet=rs0
         run: pytest -q
+
+      - name: SQL reports on real MySQL
+        working-directory: backend
+        env:
+          TEST_MONGO_URL: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          TEST_OPS_URL: mysql+pymysql://root:ci-only-root-password@127.0.0.1:3306/interval_ops
+        run: pytest -q tests/test_ops_sql.py
 
       - uses: actions/setup-node@v4
         with:

@@ -6,16 +6,20 @@ import asyncio
 import getpass
 import json
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import create_engine
 
 from . import demo
 from .core.config import Settings
 from .core.context import utc_now
 from .core.db import connect, ensure_indexes
 from .core.security import hash_password
+from .ops import reports as ops_reports
+from .ops.sync import copy_from_mongo, create_tables
 from .schemas import CanteenIn, Email, MenuItemIn, Password
 from .services.catalog import storable
 
@@ -101,6 +105,10 @@ async def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("create-admin").add_argument("email")
     commands.add_parser("seed")
+    commands.add_parser("ops-sync")
+    report = commands.add_parser("ops-report")
+    report.add_argument("name", choices=sorted(ops_reports.REPORTS))
+    report.add_argument("--days", type=int, default=30)
     args = parser.parse_args()
     settings = Settings()
     client = connect(settings.mongo_url)
@@ -108,6 +116,16 @@ async def main() -> None:
     try:
         if args.command == "seed":
             print(await seed(db, settings))
+        elif args.command == "ops-sync":
+            engine = create_engine(settings.ops_database_url)
+            create_tables(engine)
+            copied = await copy_from_mongo(db, engine, settings.tz)
+            print(f"{copied} finished orders copied to the operations database")
+        elif args.command == "ops-report":
+            engine = create_engine(settings.ops_database_url)
+            today = datetime.now(settings.tz).date()
+            for row in ops_reports.run(args.name, engine, today - timedelta(days=args.days), today):
+                print(json.dumps(row, default=str))
         else:
             # Asked, not an argument: arguments stay in the terminal history.
             print(await create_admin(db, args.email, getpass.getpass("Password: ")))

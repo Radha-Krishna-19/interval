@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     # The built website (frontend/dist). Empty = API only, as in development and tests.
     web_dir: str = ""
     timezone: str = "Asia/Kolkata"
+    # SQL copy for reports, e.g. mysql+pymysql://user:pass@host/interval_ops
+    ops_database_url: str = "sqlite:///ops.db"
     # "students.example.edu=student,example.edu=faculty": who may join, and as what
     email_domains: str
     web_origins: str = "http://localhost:3000"

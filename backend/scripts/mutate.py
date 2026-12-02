@@ -1,4 +1,3 @@
-# ruff: noqa: E501 - one mutation per line reads best
 """Do the tests really protect us? Break one protection at a time and expect a failure.
 
 python scripts/mutate.py        (slow: it runs tests once per broken version)

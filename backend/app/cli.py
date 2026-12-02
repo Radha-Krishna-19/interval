@@ -18,6 +18,7 @@ from .core.config import Settings
 from .core.context import utc_now
 from .core.db import connect, ensure_indexes
 from .core.security import hash_password
+from .ops import dashboard as ops_dashboard
 from .ops import incident
 from .ops import reports as ops_reports
 from .ops.backup import backup as backup_to
@@ -120,6 +121,9 @@ async def main() -> None:
     back = commands.add_parser("restore")
     back.add_argument("file", type=Path)
     back.add_argument("--into", required=True, help="name of a NEW, empty database")
+    page = commands.add_parser("ops-dashboard", help="write a one-file HTML dashboard")
+    page.add_argument("out", type=Path)
+    page.add_argument("--days", type=int, default=30)
     report = commands.add_parser("ops-report")
     report.add_argument("name", choices=sorted(ops_reports.REPORTS))
     report.add_argument("--days", type=int, default=30)
@@ -150,6 +154,12 @@ async def main() -> None:
             create_tables(engine)
             copied = await copy_from_mongo(db, engine, settings.tz)
             print(f"{copied} finished orders copied to the operations database")
+        elif args.command == "ops-dashboard":
+            engine = create_engine(settings.ops_database_url)
+            today = datetime.now(settings.tz).date()
+            html = ops_dashboard.build(engine, today - timedelta(days=args.days), today)
+            args.out.write_text(html, encoding="utf-8")
+            print(f"wrote {args.out}")
         elif args.command == "ops-report":
             engine = create_engine(settings.ops_database_url)
             today = datetime.now(settings.tz).date()

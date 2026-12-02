@@ -234,3 +234,24 @@ async def test_copy_from_mongo(w, engine):
     with engine.connect() as c:
         assert c.execute(text("SELECT id FROM orders")).scalars().all() == ["m1"]
         assert c.execute(text("SELECT COUNT(*) FROM canteens")).scalar() == 2
+
+
+def test_dashboard_page_has_the_numbers_and_escapes_names(loaded):
+    from app.ops import dashboard
+
+    with loaded.begin() as c:
+        c.execute(
+            text("UPDATE order_items SET item_name = '<script>x</script>' WHERE item_id = 'bir'")
+        )
+    page = dashboard.build(loaded, D1, D2)
+    assert "<b>4</b>orders collected" in page and "<b>400</b>revenue" in page
+    assert "<script>" not in page and "&lt;script&gt;" in page  # names can't inject markup
+    assert "09:00" in page and "13:00" in page
+    assert "script" not in page.replace("&lt;script&gt;x&lt;/script&gt;", "")  # no scripts at all
+
+
+def test_dashboard_on_an_empty_range(loaded):
+    from app.ops import dashboard
+
+    far = date(2030, 1, 1)
+    assert "No data in this range." in dashboard.build(loaded, far, far)

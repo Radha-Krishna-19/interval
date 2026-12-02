@@ -200,7 +200,7 @@ class TestRaces:
         rs = await asyncio.gather(*[k.post(url, json={"to": "PREPARING"}) for k in crew])
         assert sorted(r.status_code for r in rs) == [200, 409]
         doc = await w.db.orders.find_one({})
-        assert [h["status"] for h in doc["history"]] == ["PLACED", "PREPARING"]
+        assert [h["status"] for h in doc["history"]] == ["PAYING", "PLACED", "PREPARING"]
 
     async def test_double_cancel_gives_stock_back_once(self, w):
         c, item = await w.as_(), await w.item(daily_stock=10)

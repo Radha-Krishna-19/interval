@@ -13,11 +13,13 @@ from ..core.context import Ctx
 from ..core.errors import AppError, not_found
 from ..core.roles import Actor, Role, ensure_canteen
 from ..core.security import codes_match, pickup_code
+from . import payments
 from .statuses import (
-    ACTIVE,
     CANCELLED,
     COLLECTED,
     EXPIRED,
+    KITCHEN,
+    PAYING,
     PLACED,
     PREPARING,
     READY,
@@ -41,6 +43,8 @@ def view(ctx: Ctx, order: dict, actor: Actor) -> dict:
         "id": order["_id"],
         **{k: order[k] for k in keys},
         "combos": order.get("combos", []),
+        "payment_id": order.get("payment_id"),
+        "refund": order.get("refund"),
         "saved": order.get("saved", 0),
         "created_at": order["created_at"],
         # Promised time passed and it's still in the kitchen: shown to staff AND customer.
@@ -95,6 +99,37 @@ async def _publish(ctx: Ctx, order: dict, actor: Actor) -> dict:
     return view(ctx, order, actor)
 
 
+async def publish_all(ctx: Ctx, orders: list[dict]) -> None:
+    for order in orders:
+        await ctx.realtime.order_changed(order)
+
+
+async def _cancel(ctx: Ctx, order: dict, by, reason) -> dict:
+    """Cancel AND put the reserved food back on sale, in one transaction."""
+
+    async def work(session):
+        done = await _move(ctx, order, CANCELLED, by, reason=reason, session=session)
+        for x in order["items"]:
+            if x["item_id"] in order["stock_taken"]:
+                stock = counters.stock_key(x["item_id"], order["stock_date"])
+                await counters.give_back(ctx.db, stock, x["qty"], session)
+        return done
+
+    async with ctx.client.start_session() as s:
+        done = await s.with_transaction(work)
+    if done.get("paid"):
+        await payments.refund_order(ctx, done)
+        done = await ctx.db.orders.find_one({"_id": done["_id"]})
+    return done
+
+
+async def cancel_unpaid(ctx: Ctx, order: dict, reason: str) -> None:
+    try:
+        await _cancel(ctx, order, None, reason)
+    except AppError:
+        pass  # paid or cancelled a moment ago
+
+
 async def sweep(ctx: Ctx, which: dict) -> None:
     """Tidy up late orders whenever somebody looks (no background job needed)."""
     now = ctx.now()
@@ -105,20 +140,23 @@ async def sweep(ctx: Ctx, which: dict) -> None:
         "status": {"$in": [PLACED, PREPARING]},
         "created_at": {"$lt": now - ABANDON_AFTER},
     }
-    for query, to, reason in (
-        (no_show, EXPIRED, "not collected in time"),
-        (forgotten, CANCELLED, "the kitchen did not finish this order"),
-    ):
-        for order in await ctx.db.orders.find({**which, **query}).to_list(200):
-            try:
-                done = await _move(ctx, order, to, None, reason=reason)
-            except AppError:
-                continue  # somebody else changed it first
-            if to == EXPIRED:
-                await ctx.db.users.update_one(
-                    {"_id": order["customer_id"]}, {"$inc": {"no_shows": 1}}
-                )
-            await ctx.realtime.order_changed(done)
+    unpaid = {"status": PAYING, "created_at": {"$lt": now - payments.PAY_WITHIN}}
+    for order in await ctx.db.orders.find({**which, **unpaid}).to_list(200):
+        await cancel_unpaid(ctx, order, "payment was not finished in time")
+    for order in await ctx.db.orders.find({**which, **no_show}).to_list(200):
+        try:
+            done = await _move(ctx, order, EXPIRED, None, reason="not collected in time")
+        except AppError:
+            continue  # somebody else changed it first
+        await ctx.db.users.update_one({"_id": order["customer_id"]}, {"$inc": {"no_shows": 1}})
+        await ctx.realtime.order_changed(done)
+    for order in await ctx.db.orders.find({**which, **forgotten}).to_list(200):
+        try:  # not the customer's fault: refunded in full
+            done = await _cancel(ctx, order, None, "the kitchen did not finish this order")
+        except AppError:
+            continue
+        await ctx.realtime.order_changed(done)
+    await payments.retry_refunds(ctx, which)
 
 
 async def mine(ctx: Ctx, actor: Actor, skip: int, limit: int) -> list[dict]:
@@ -132,7 +170,7 @@ async def board(ctx: Ctx, actor: Actor, canteen_id: str) -> list[dict]:
     """The kitchen screen: everything still to cook or hand over."""
     ensure_canteen(actor, canteen_id)
     await sweep(ctx, {"canteen_id": canteen_id})
-    cursor = ctx.db.orders.find({"canteen_id": canteen_id, "status": {"$in": ACTIVE}})
+    cursor = ctx.db.orders.find({"canteen_id": canteen_id, "status": {"$in": KITCHEN}})
     # First come, first cooked.
     orders = await cursor.sort([("created_at", 1), ("token", 1)]).to_list(500)
     return [view(ctx, o, actor) for o in orders]
@@ -210,16 +248,7 @@ async def cancel(ctx: Ctx, actor: Actor, order_id: str, reason: str | None) -> d
     if who == "staff" and not reason:
         raise AppError(400, "REASON_REQUIRED", "Please give the customer a reason")
 
-    async def work(session):
-        done = await _move(ctx, order, CANCELLED, actor.id, reason=reason, session=session)
-        for x in order["items"]:
-            if x["item_id"] in order["stock_taken"]:
-                stock = counters.stock_key(x["item_id"], order["stock_date"])
-                await counters.give_back(ctx.db, stock, x["qty"], session)
-        return done
-
-    async with ctx.client.start_session() as s:
-        done = await s.with_transaction(work)
+    done = await _cancel(ctx, order, actor.id, reason)
     return await _publish(ctx, done, actor)
 
 
@@ -236,7 +265,7 @@ async def collect(ctx: Ctx, actor: Actor, order_id: str, code: str) -> dict:
         raise AppError(423, "CODE_LOCKED", "Too many wrong codes. A manager can hand it over.")
     if not codes_match(code, pickup_code(ctx.settings.secret_key, order_id)):
         raise AppError(400, "WRONG_CODE", "That code is not right")
-    done = await _move(ctx, order, COLLECTED, actor.id, extra={"paid": True})
+    done = await _move(ctx, order, COLLECTED, actor.id)
     return await _publish(ctx, done, actor)
 
 
@@ -246,5 +275,5 @@ async def collect_without_code(ctx: Ctx, actor: Actor, order_id: str, reason: st
     if not can_move("staff", order["status"], COLLECTED):
         raise _bad_move(order["status"], COLLECTED)
     why = f"without code: {reason}"
-    done = await _move(ctx, order, COLLECTED, actor.id, reason=why, extra={"paid": True})
+    done = await _move(ctx, order, COLLECTED, actor.id, reason=why)
     return await _publish(ctx, done, actor)

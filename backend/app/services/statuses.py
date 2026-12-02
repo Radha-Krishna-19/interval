@@ -1,14 +1,18 @@
 """The order's life, as one table. Anything not listed is impossible.
 
-PLACED -> PREPARING -> READY -> COLLECTED
-  |           |          +-> EXPIRED    (nobody came)
-  +-----------+-> CANCELLED             (customer: only while PLACED)
+PAYING -> PLACED -> PREPARING -> READY -> COLLECTED
+  |         |           |          +-> EXPIRED    (nobody came: no refund)
+  |         +-----------+-> CANCELLED             (refunded in full)
+  +-> CANCELLED                                   (never paid: nothing to refund)
+
+The kitchen never sees an order until it is paid.
 """
 
-PLACED, PREPARING, READY = "PLACED", "PREPARING", "READY"
+PAYING, PLACED, PREPARING, READY = "PAYING", "PLACED", "PREPARING", "READY"
 COLLECTED, CANCELLED, EXPIRED = "COLLECTED", "CANCELLED", "EXPIRED"
 
-ACTIVE = [PLACED, PREPARING, READY]
+ACTIVE = [PAYING, PLACED, PREPARING, READY]  # counts towards the customer's limit
+KITCHEN = [PLACED, PREPARING, READY]  # on the kitchen board
 
 ALLOWED = {
     "staff": {
@@ -16,7 +20,7 @@ ALLOWED = {
         PREPARING: {READY, CANCELLED},
         READY: {COLLECTED},
     },
-    "customer": {PLACED: {CANCELLED}},
+    "customer": {PAYING: {CANCELLED}, PLACED: {CANCELLED}},
 }
 UNDO = {PREPARING: PLACED, READY: PREPARING}
 

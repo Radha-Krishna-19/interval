@@ -22,4 +22,5 @@ class Ctx:
     now: Callable[[], datetime] = utc_now
     limiter: RateLimiter = field(default_factory=RateLimiter)
     realtime: Any = None
+    gateway: Any = None  # the payment gateway; tests may put a fake one here
     cache: dict = field(default_factory=dict)

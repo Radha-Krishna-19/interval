@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     email_domains: str
     web_origins: str = "http://localhost:3000"
 
+    # Payments. "test" = a built-in pretend gateway (no keys, no money). "razorpay" = the
+    # real Razorpay checkout with TEST keys. Live keys are refused: this build moves no money.
+    payments: Literal["test", "razorpay"] = "test"
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -53,6 +60,13 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def refuse_unsafe(self):
         _ = self.domain_groups, self.tz  # fail now, not on the first request
+        if self.payments == "razorpay":
+            if not (self.razorpay_key_id and self.razorpay_key_secret):
+                raise ValueError("RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are needed")
+            if not self.razorpay_key_id.startswith("rzp_test_"):
+                raise ValueError(
+                    "Only Razorpay TEST keys (rzp_test_...) are allowed: no real money"
+                )
         if not self.origins or "*" in self.origins:
             raise ValueError("WEB_ORIGINS must list exact origins, never *")
         if self.is_production:

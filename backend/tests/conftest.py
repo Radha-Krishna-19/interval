@@ -139,10 +139,20 @@ class World:
         body = {"orders": list(parts)}
         return await client.post("/orders/checkout", json=body, headers=headers)
 
-    async def order(self, client, item, **kw) -> dict:
+    async def order(self, client, item, pay=True, **kw) -> dict:
+        """Checkout AND pay (the usual case). pay=False leaves it waiting as PAYING."""
         r = await self.checkout(client, self.cart(item, **kw))
         assert r.status_code == 201, r.text
-        return r.json()["orders"][0]
+        if not pay:
+            return r.json()["orders"][0]
+        return (await self.pay(client, r.json()["payment"]))["orders"][0]
+
+    async def pay(self, client, payment) -> dict:
+        """The pretend gateway's Pay button, then the same confirm a real payment uses."""
+        signed = (await client.post(f"/payments/{payment['id']}/test-pay")).json()
+        r = await client.post(f"/payments/{payment['id']}/confirm", json=signed)
+        assert r.status_code == 200, r.text
+        return r.json()
 
     async def stock_used(self, item) -> int:
         doc = await self.db.counters.find_one({"_id": f"stock:{item}:2026-12-01"})

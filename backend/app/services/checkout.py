@@ -18,12 +18,12 @@ from ..core import counters
 from ..core.context import Ctx
 from ..core.errors import AppError
 from ..core.roles import Actor, Role
-from . import deals, queue
+from . import deals, payments, queue
 from .clock import is_open, local_date
 from .orders import sweep
 from .prices import best_combos, price_of
 from .sessions import unauthenticated
-from .statuses import ACTIVE, PLACED
+from .statuses import ACTIVE, PAYING
 
 MAX_ACTIVE = 3
 SHOWN = ("item_id", "name", "price", "full_price", "qty")
@@ -115,8 +115,10 @@ async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
 
 async def checkout(
     ctx: Ctx, actor: Actor, parts: list[dict], key: str, expected: int | None = None
-) -> tuple[list[dict], bool]:
-    """Returns (orders, replayed). Sending the same key again returns the SAME orders.
+) -> tuple[list[dict], dict, bool]:
+    """Returns (orders, payment, replayed). The same key again returns the SAME ones.
+
+    The orders wait as PAYING with their food reserved; payments.py moves them on.
 
     `expected` is the total the customer SAW. It never sets the price; it can only stop an
     order whose price changed in between (a last-plates offer that just ended).
@@ -132,8 +134,12 @@ async def checkout(
             raise AppError(422, "KEY_REUSED", "This checkout key belongs to a different cart")
         return done
 
+    async def payment_for(session=None) -> dict:
+        mine = {"customer_id": actor.id, "idempotency_key": key}
+        return await ctx.db.payments.find_one(mine, session=session)
+
     if done := await already():
-        return done, True
+        return done, await payments.open_at_gateway(ctx, await payment_for()), True
     await sweep(ctx, {"customer_id": actor.id})
 
     now, today = ctx.now(), local_date(ctx.now(), ctx.settings.tz)
@@ -156,7 +162,7 @@ async def checkout(
         if touched.matched_count == 0:
             raise unauthenticated()
         if twin := await already(session):  # a double-tap that waited for its twin
-            return twin, True
+            return twin, await payment_for(session), True
         active = await ctx.db.orders.count_documents(
             {"customer_id": actor.id, "status": {"$in": ACTIVE}}, session=session
         )
@@ -170,7 +176,12 @@ async def checkout(
             raise AppError(
                 409, "PRICE_CHANGED", f"The price is now ₹{total}. Please check and confirm."
             )
-        return made, False
+        payment = payments.new_payment(ctx, actor, made, key)
+        for o in made:
+            o["payment_id"] = payment["_id"]
+        await ctx.db.orders.insert_many(made, session=session)
+        await ctx.db.payments.insert_one(payment, session=session)
+        return made, payment, False
 
     async def place(part: dict, session) -> dict:
         p = await price(ctx, part, session)  # again: prices may have changed since
@@ -214,24 +225,30 @@ async def checkout(
             "cook_minutes": p["cook_minutes"],
             "ready_by": queue.ready_by(now, wait, p["cook_minutes"]),
             "note": part["note"],
-            "status": PLACED,
-            "history": [{"status": PLACED, "by": actor.id, "at": now}],
+            "status": PAYING,
+            "history": [{"status": PAYING, "by": actor.id, "at": now}],
             "paid": False,
+            "refund": None,
             "code_attempts": 0,
             "ready_at": None,
             "idempotency_key": key,
             "fingerprint": fingerprint,
             "created_at": now,
         }
-        await ctx.db.orders.insert_one(order, session=session)
-        return order
+        return order  # written by work(), together with its payment
 
     try:
         async with ctx.client.start_session() as s:
-            orders, replayed = await s.with_transaction(work)
+            orders, payment, replayed = await s.with_transaction(work)
     except DuplicateKeyError:
-        return await already(), True
-    if not replayed:
+        return await already(), await payments.open_at_gateway(ctx, await payment_for()), True
+    try:
+        payment = await payments.open_at_gateway(ctx, payment)
+    except AppError:
+        # The gateway is down: don't hold the food hostage for 10 minutes.
+        from .orders import cancel_unpaid
+
         for order in orders:
-            await ctx.realtime.order_changed(order)  # only after the commit
-    return orders, replayed
+            await cancel_unpaid(ctx, order, "payments were not responding")
+        raise
+    return orders, payment, replayed

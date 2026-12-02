@@ -11,7 +11,8 @@ from .core.db import connect, ensure_indexes
 from .core.errors import install_error_handlers
 from .core.mailer import ConsoleMailer, SmtpMailer
 from .core.middleware import Guard
-from .routers import auth, catalog, misc, orders
+from .routers import auth, catalog, misc, orders, payments
+from .services.gateway import gateway_for
 from .services.realtime import Realtime
 from .website import mount_website
 
@@ -19,6 +20,7 @@ from .website import mount_website
 def build(ctx: Ctx):
     """ctx -> (FastAPI app, full ASGI app including live sockets)"""
     ctx.realtime = Realtime(ctx)
+    ctx.gateway = ctx.gateway or gateway_for(ctx.settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -38,11 +40,12 @@ def build(ctx: Ctx):
     )
     app.state.ctx = ctx
     install_error_handlers(app)
-    for r in (auth.router, catalog.router, orders.router, misc.router):
+    for r in (auth.router, catalog.router, orders.router, payments.router, misc.router):
         app.include_router(r, prefix="/api")
     if ctx.settings.web_dir:
         mount_website(app, Path(ctx.settings.web_dir))
-    guarded = Guard(app, ctx.settings.origins, ctx.settings.is_production)
+    st = ctx.settings
+    guarded = Guard(app, st.origins, st.is_production, razorpay=st.payments == "razorpay")
     return app, ctx.realtime.wrap(guarded)
 
 

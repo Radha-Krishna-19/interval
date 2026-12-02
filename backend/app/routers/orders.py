@@ -4,23 +4,28 @@ from fastapi import APIRouter, Query, Response
 
 from .. import schemas as s
 from ..deps import AnyActor, CtxDep, CustomerActor, KeyDep, KitchenActor, ManagerActor
-from ..services import checkout, orders
+from ..services import checkout, orders, payments
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
 @router.post("/quote")
 async def quote(body: s.CheckoutIn, ctx: CtxDep, actor: CustomerActor):
-    return await checkout.quote(ctx, actor, body.model_dump()["orders"])
+    found = await checkout.quote(ctx, actor, body.model_dump()["orders"])
+    return {**found, "refund_rule": payments.NO_SHOW_RULE}
 
 
 @router.post("/checkout", status_code=201)
 async def place(body: s.CheckoutIn, res: Response, ctx: CtxDep, actor: CustomerActor, key: KeyDep):
     parts = body.model_dump()["orders"]
-    made, replayed = await checkout.checkout(ctx, actor, parts, key, body.expected_total)
+    made, payment, replayed = await checkout.checkout(ctx, actor, parts, key, body.expected_total)
     if replayed:
         res.status_code = 200
-    return {"orders": [orders.view(ctx, o, actor) for o in made], "replayed": replayed}
+    return {
+        "orders": [orders.view(ctx, o, actor) for o in made],
+        "payment": payments.view(ctx, payment),
+        "replayed": replayed,
+    }
 
 
 @router.get("/mine")

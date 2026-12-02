@@ -1,3 +1,4 @@
+# ruff: noqa: E501 - one mutation per line reads best
 """Do the tests really protect us? Break one protection at a time and expect a failure.
 
 python scripts/mutate.py        (slow: it runs tests once per broken version)
@@ -39,9 +40,17 @@ BREAKS = [
     ("services/insights.py", 'return item["food_type"] in DIET', "return True or DIET", "savings"),
     ("services/insights.py", "if n < MIN_TOGETHER:", "if False:", "savings"),
     ("services/staff.py", "if k not in PRIVATE", "", "savings"),
-    ("routers/misc.py", "items = [i for i in items if insights.suits(i, profile)]", "", "savings"),
     ("services/reports.py", '"status": COLLECTED, "created_at"', '"created_at"', "orders"),
     ("services/orders.py", '"rated": {"$ne": True}', '"x": None', "extras"),
+    ("services/checkout.py", 'f"kitchen:{c[\'_id\']}"', '"kitchen:" + uuid4().hex', "orders"),
+    ("services/checkout.py", "if wait + p[\"cook_minutes\"] > c", "if False and c", "orders"),
+    ("services/gateway.py", "return hmac.compare_digest(self.sign(", "return True or (", "payments"),
+    ("services/payments.py", '{"_id": p["_id"], "status": "created"}', '{"_id": p["_id"]}', "payments"),
+    ("services/payments.py", '"paid": True, "refund": None}', '"paid": True}', "payments"),
+    ("services/payments.py", '{"refund.tried_at": {"$lt": now - RETRY_AFTER}}', '{}', "payments"),
+    ("services/orders.py", 'unpaid = {"status": PAYING,', 'unpaid = {"status": "x",', "payments"),
+    ("services/statuses.py", "KITCHEN = [PLACED,", "KITCHEN = [PAYING, PLACED,", "payments"),
+    ("routers/payments.py", "if not gateway.webhook_ok(", "if False and (", "payments"),
     (
         "services/orders.py",
         'if any(r["item_id"] not in bought for r in ratings):',

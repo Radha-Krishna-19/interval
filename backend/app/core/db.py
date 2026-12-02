@@ -28,6 +28,15 @@ async def ensure_indexes(db) -> None:
         [("customer_id", ASCENDING), ("idempotency_key", ASCENDING), ("canteen_id", ASCENDING)],
         unique=True,
     )
+    await db.payments.create_index(
+        [("customer_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True
+    )
+    await db.payments.create_index(
+        "gateway_order_id",
+        unique=True,
+        partialFilterExpression={"gateway_order_id": {"$type": "string"}},
+    )
+    await db.orders.create_index("refund.status", sparse=True)
     await db.combos.create_index("canteen_id")
     await db.counters.create_index("expires_at", expireAfterSeconds=0)
 

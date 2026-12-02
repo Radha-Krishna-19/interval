@@ -290,6 +290,16 @@ class CheckoutIn(Body):
         return self
 
 
+GatewayId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_]{6,60}$")]
+
+
+class PaidIn(Body):
+    """What the gateway's checkout hands the browser after a payment."""
+
+    gateway_payment_id: GatewayId
+    signature: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
 class AdvanceIn(Body):
     to: Literal["PREPARING", "READY"]
 

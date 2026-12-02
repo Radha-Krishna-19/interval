@@ -12,9 +12,10 @@ Each order's cooking time is its slowest dish (dishes in one order are cooked si
 import math
 from datetime import datetime, timedelta
 
-from .statuses import PLACED, PREPARING
+from .statuses import PAYING, PLACED, PREPARING
 
-IN_KITCHEN = [PLACED, PREPARING]
+# An order being paid for holds its place for a few minutes: it is about to arrive.
+IN_KITCHEN = [PAYING, PLACED, PREPARING]
 
 
 def cook_minutes(prep_minutes: list[int]) -> int:

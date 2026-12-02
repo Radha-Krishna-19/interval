@@ -66,8 +66,12 @@ async def run(base: str) -> None:
     print("pay 1 rupee attack:", r.status_code, r.json()["error"]["code"])
     r = await student.post("/orders/checkout", json={"orders": [part]}, headers=key)
     r.raise_for_status()
-    order = r.json()["orders"][0]
-    print("checkout", order["total"], "=", dish["price"], "x 2")
+    order, pay = r.json()["orders"][0], r.json()["payment"]
+    print("checkout", order["total"], "=", dish["price"], "x 2, status", order["status"])
+    signed = (await student.post(f"/payments/{pay['id']}/test-pay")).json()
+    r = await student.post(f"/payments/{pay['id']}/confirm", json=signed)
+    r.raise_for_status()
+    print("paid (test mode):", r.json()["orders"][0]["status"])
     for to in ("PREPARING", "READY"):
         (await crew.post(f"/orders/{order['id']}/advance", json={"to": to})).raise_for_status()
     code = (await student.get(f"/orders/{order['id']}")).json()["order"]["pickup_code"]

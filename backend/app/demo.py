@@ -76,6 +76,8 @@ async def history(db, settings, days: int = 35, per_day: int = 24) -> None:
                     "status": "COLLECTED",
                     "history": [{"status": s, "by": "demo", "at": at} for s in steps],
                     "paid": True,
+                    "refund": None,
+                    "payment_id": None,
                     "rated": True,
                     "code_attempts": 0,
                     "ready_at": at,

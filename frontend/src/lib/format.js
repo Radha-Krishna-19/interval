@@ -1,8 +1,8 @@
 export const rupees = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('h') ? 'es' : 's'}`;
-export const ALLERGENS = ['dairy', 'gluten', 'nuts', 'soy', 'egg', 'fish'];
 
 export const STATUS = {
+  PAYING: 'Waiting for payment',
   PLACED: 'Order received',
   PREPARING: 'Being cooked',
   READY: 'Ready to collect',
@@ -10,4 +10,4 @@ export const STATUS = {
   CANCELLED: 'Cancelled',
   EXPIRED: 'Not collected',
 };
-export const isActive = (o) => ['PLACED', 'PREPARING', 'READY'].includes(o.status);
+export const isActive = (o) => ['PAYING', 'PLACED', 'PREPARING', 'READY'].includes(o.status);

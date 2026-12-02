@@ -122,7 +122,7 @@ export function AccountSections() {
       <Sheet open={panel === 'delete'} onClose={() => setPanel(null)} title="Delete your account?">
         <form className="stack" onSubmit={form(bye.run)}>
           <p>
-            Your name, email, roll number, food choices and breaks are erased for good. Past orders
+            Your name, email, roll number, food choices and budget are erased for good. Past orders
             stay without your name, because the canteen needs them for its accounts.
           </p>
           <Field

@@ -1,19 +1,10 @@
 // One person's food rules, the same ones the server uses (insights.py: suits).
-export const NO_RULES = {
-  diet: 'all',
-  avoid: [],
-  monthly_budget: null,
-  ideas: true,
-  show_calories: false,
-};
+export const NO_RULES = { diet: 'all', monthly_budget: null, ideas: true };
 export const profileOf = (user) => ({ ...NO_RULES, ...user?.profile });
 
 const DIETS = { all: ['veg', 'egg', 'non-veg'], egg: ['veg', 'egg'], veg: ['veg'] };
 
-export const avoided = (item, p) => item.allergens.filter((a) => p.avoid.includes(a));
-export const suits = (item, p) =>
-  DIETS[p.diet].includes(item.food_type) && avoided(item, p).length === 0;
-
+export const suits = (item, p) => DIETS[p.diet].includes(item.food_type);
 /** The menu in sections, sold-out dishes last. Sections of one are gathered at the end. */
 export function sections(items) {
   const map = new Map();

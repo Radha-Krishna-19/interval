@@ -1,7 +1,7 @@
 // The cart: plain functions that take a cart and return a NEW cart, plus one store.
 import { createStore, disk, useStore } from './store';
 
-export const EMPTY = { lines: {}, slots: {}, notes: {}, attempt: null };
+export const EMPTY = { lines: {}, notes: {}, attempt: null };
 export const MAX_QTY = 10;
 export const MAX_CANTEENS = 3;
 export const MAX_LINES = 20;
@@ -33,7 +33,6 @@ export function setQty(cart, item, qty) {
       cart: {
         ...cart,
         lines,
-        slots: without(cart.slots, item.canteen_id),
         notes: without(cart.notes, item.canteen_id),
       },
     };
@@ -58,14 +57,13 @@ export function setQty(cart, item, qty) {
   return { cart: { ...cart, lines: { ...cart.lines, [item.id]: line } } };
 }
 
-/** What the server is sent: WHAT, HOW MANY and WHEN. Never a price. */
+/** What the server is sent: WHAT and HOW MANY. Never a price, never a time. */
 export function payloadOf(cart) {
   return {
     orders: canteensOf(cart)
       .sort()
       .map((id) => ({
         canteen_id: id,
-        slot_start: cart.slots[id],
         note: cart.notes[id]?.trim() ?? '',
         items: linesOf(cart, id)
           .map((l) => ({ item_id: l.id, qty: l.qty }))

@@ -59,9 +59,8 @@ function Settings({ canteen, staff }) {
       description: f.description,
       hours,
       holidays,
-      slot_minutes: Number(f.slot_minutes),
-      lead_minutes: Number(f.lead_minutes),
-      slot_capacity: Number(f.slot_capacity),
+      kitchen_lanes: Number(f.kitchen_lanes),
+      max_wait_minutes: Number(f.max_wait_minutes),
     };
     await api(`/canteens/${canteen.id}`, { method: 'PATCH', body });
     await staff.reload();
@@ -110,37 +109,29 @@ function Settings({ canteen, staff }) {
         )}
       </section>
       <section className="clay pad stack">
-        <h2>Pickup times</h2>
+        <h2>Kitchen pace</h2>
+        <p className="small muted">
+          Students see an honest wait worked out from these, and the queue as it really is.
+        </p>
         <Field
-          as="select"
-          label="A new time every"
-          name="slot_minutes"
-          defaultValue={canteen.slot_minutes}
-        >
-          {[5, 10, 15, 20, 30].map((n) => (
-            <option key={n} value={n}>
-              {n} minutes
-            </option>
-          ))}
-        </Field>
-        <Field
-          label="Orders per time"
-          name="slot_capacity"
+          label="Orders cooked at the same time"
+          name="kitchen_lanes"
           type="number"
           min="1"
-          max="500"
+          max="20"
           required
-          defaultValue={canteen.slot_capacity}
-          hint="What the kitchen can really finish. This is what stops the rush."
+          defaultValue={canteen.kitchen_lanes}
+          hint="Burners or cooks working in parallel. Two dosa tawas and one fryer: 3."
         />
         <Field
-          label="Earliest pickup (minutes from now)"
-          name="lead_minutes"
+          label="Stop taking orders above a wait of (minutes)"
+          name="max_wait_minutes"
           type="number"
-          min="0"
-          max="180"
+          min="5"
+          max="120"
           required
-          defaultValue={canteen.lead_minutes}
+          defaultValue={canteen.max_wait_minutes}
+          hint="Past this, new orders are refused until the queue shrinks. Nobody pays for food they can't get in their break."
         />
       </section>
       <section className="clay pad stack">

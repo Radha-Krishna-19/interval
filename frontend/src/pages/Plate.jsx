@@ -14,19 +14,12 @@ import {
   withKey,
 } from '../lib/cart';
 import { rupees } from '../lib/format';
-import { slotsInBreaks, suggestSlot } from '../lib/interval';
 import { putOnPlate } from '../lib/plate';
-import { clock, useNow } from '../lib/time';
+import { clock, span } from '../lib/time';
 import { clearCache, useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
-import { Wheel } from '../ui/Wheel';
-import { Button, Empty, FoodMark, Loaded, Roll, Sheet, Stepper, useAction } from '../ui/kit';
-
-const setSlot = (id, start) => {
-  const cart = cartStore.get();
-  saveCart({ ...cart, slots: { ...cart.slots, [id]: start } });
-};
+import { Button, Empty, FoodMark, Loaded, Roll, Stepper, useAction } from '../ui/kit';
 
 /** The server's price for this cart, asked again whenever the cart changes. */
 function useQuote(cart) {
@@ -35,7 +28,7 @@ function useQuote(cart) {
   const [again, setAgain] = useState(0);
   useEffect(() => {
     const parts = JSON.parse(body).orders;
-    if (!parts.length || parts.some((p) => !p.slot_start)) return setState({});
+    if (!parts.length) return setState({});
     const stop = new AbortController();
     const wait = setTimeout(() => {
       api('/orders/quote', { method: 'POST', body: { orders: parts }, signal: stop.signal })
@@ -54,10 +47,11 @@ export function Plate() {
   const cart = useCart();
   const go = useNavigate();
   const canteens = useLoad('/canteens');
-  const month = useLoad('/reports/wellbeing');
+  const { user } = useAuth();
+  const spent = useLoad('/reports/spending');
   const { quote, error: quoteError, refresh } = useQuote(cart);
-  const [checkAllergy, setCheckAllergy] = useState(false);
   const ids = canteensOf(cart);
+  const budget = user.profile?.monthly_budget;
 
   const { run, busy, error } = useAction(async () => {
     const ready = withKey(cartStore.get());
@@ -70,20 +64,18 @@ export function Plate() {
         headers: { 'idempotency-key': ready.attempt.key },
       });
     } catch (e) {
-      if (e.code === 'SLOT_UNAVAILABLE' || e.code === 'SLOT_FULL')
-        saveCart({ ...cartStore.get(), slots: {} }); // choose again from fresh times
       refresh();
       throw e;
-    } finally {
-      setCheckAllergy(false);
     }
+    // The food is now held for us; paying happens on the ticket, which also handles
+    // "I closed the payment page" without losing anything.
     saveCart(EMPTY);
     clearCache();
     navigator.vibrate?.([15, 40, 30]);
-    go(r.orders.length === 1 ? `/orders/${r.orders[0].id}` : '/orders', {
+    go(`/orders/${r.orders[0].id}`, {
       replace: true,
       viewTransition: true,
-      state: { fresh: true },
+      state: { fresh: true, pay: r.payment },
     });
   });
 
@@ -95,12 +87,14 @@ export function Plate() {
       </Empty>
     );
 
-  const warnings = quote?.orders.flatMap((o) => o.warnings) ?? [];
   const saved = quote?.saved ?? 0;
   const total = quote?.total ?? totalOf(cart);
-  const over = month.data?.budget ? month.data.spent_this_month + total - month.data.budget : 0;
+  const over = budget && spent.data ? spent.data.month + total - budget : 0;
   const problem = error ?? quoteError;
   const badItems = new Set(problem?.details?.map?.((d) => d.item_id));
+  const busyKitchens = new Map(
+    problem?.code === 'KITCHEN_BUSY' ? problem.details.map((d) => [d.canteen_id, d]) : [],
+  );
 
   return (
     <div className="plate-page">
@@ -114,6 +108,8 @@ export function Plate() {
                 canteen={all.find((c) => c.id === id) ?? { id, name: id }}
                 cart={cart}
                 badItems={badItems}
+                quote={quote?.orders.find((o) => o.canteen_id === id)}
+                busy={busyKitchens.get(id)}
               />
             ))
           }
@@ -133,7 +129,7 @@ export function Plate() {
           )),
         )}
         <p className="row spread bill-total">
-          <span>Pay at the counter</span>
+          <span>To pay</span>
           <Roll value={total} format={rupees} />
         </p>
         {saved > 0 && (
@@ -143,85 +139,32 @@ export function Plate() {
         )}
         {over > 0 && (
           <p className="small muted">
-            This goes {rupees(over)} past the {rupees(month.data.budget)} you set for the month.
+            This goes {rupees(over)} past the {rupees(budget)} you set for the month.
           </p>
         )}
-        {warnings.map((w) => (
-          <p key={w.item_id} className="problem">
-            {w.name} contains {w.contains.join(', ')}, which you avoid.
-          </p>
-        ))}
         {problem && (
           <p className="problem" role="alert">
             {problem.message}
           </p>
         )}
-        <Button
-          className="wide big"
-          busy={busy}
-          disabled={busy || !quote}
-          onClick={() => (warnings.length ? setCheckAllergy(true) : run())}
-        >
-          Place order
+        <Button className="wide big" busy={busy} disabled={busy || !quote} onClick={run}>
+          {quote ? `Pay ${rupees(total)}` : 'Checking prices'}
         </Button>
-        <p className="small muted">You can cancel until the kitchen starts cooking.</p>
+        {quote && <p className="small muted refund-rule">{quote.refund_rule}</p>}
       </aside>
-      <Sheet
-        open={checkAllergy}
-        onClose={() => setCheckAllergy(false)}
-        title="Check before you order"
-      >
-        <div className="stack">
-          <p>
-            {warnings.map((w) => `${w.name} contains ${w.contains.join(', ')}`).join('. ')}. You
-            told us you avoid that.
-          </p>
-          <Button className="wide" onClick={() => setCheckAllergy(false)}>
-            Go back
-          </Button>
-          <Button kind="bad" className="wide" busy={busy} onClick={run}>
-            Order it anyway
-          </Button>
-        </div>
-      </Sheet>
     </div>
   );
 }
 
-function Part({ canteen, cart, badItems }) {
-  const { user } = useAuth();
-  const now = useNow(30_000);
+function Part({ canteen, cart, badItems, quote, busy }) {
   const id = canteen.id;
   const lines = linesOf(cart, id);
-  const slots = useLoad(`/canteens/${id}/slots`, { every: 30_000 });
   const menu = useLoad(`/canteens/${id}/menu`);
-  const chosen = cart.slots[id];
-  const list = slots.data?.slots;
-  const inside = useMemo(
-    () => slotsInBreaks(list ?? [], user.breaks, now),
-    [list, user.breaks, now],
-  );
-
-  // Choose a time for them: the first free one inside their break. They can turn the wheel.
-  useEffect(() => {
-    if (!list) return;
-    const still = list.find((s) => s.start === chosen);
-    if (still?.available) return;
-    const next = suggestSlot(list, user.breaks, new Date());
-    if (next && next !== chosen) setSlot(id, next);
-    else if (!next && chosen && !still) setSlot(id, undefined);
-  }, [list, chosen, id, user.breaks]);
-
-  const picked = list?.find((s) => s.start === chosen);
   return (
     <section className="part clay">
       <header className="row spread wrap">
         <h2>{canteen.name}</h2>
-        {picked && (
-          <span className={`tag ${inside.has(chosen) ? 'tag-accent' : ''}`}>
-            <Icon name="clock" size={16} /> {clock(chosen)}
-          </span>
-        )}
+        <ReadyIn quote={quote} busy={busy} />
       </header>
       <ul className="lines">
         {lines.map((l) => (
@@ -245,25 +188,9 @@ function Part({ canteen, cart, badItems }) {
         ))}
       </ul>
       <Ideas canteenId={id} lines={lines} menu={menu.data?.items} />
-      <h3>Pickup time</h3>
-      <Loaded load={slots}>
-        {(s) =>
-          s.orders_paused ? (
-            <p className="problem">{canteen.name} has paused new orders for now.</p>
-          ) : s.slots.length ? (
-            <Wheel
-              slots={s.slots}
-              value={chosen}
-              onChange={(start) => setSlot(id, start)}
-              inside={inside}
-              capacity={s.capacity}
-              label={`Pickup time at ${canteen.name}`}
-            />
-          ) : (
-            <p className="problem">No pickup times left today at {canteen.name}.</p>
-          )
-        }
-      </Loaded>
+      {canteen.orders_paused && (
+        <p className="problem">{canteen.name} has paused new orders for now.</p>
+      )}
       <label className="note">
         <span className="small muted">Note for the kitchen (optional)</span>
         <input
@@ -274,6 +201,24 @@ function Part({ canteen, cart, badItems }) {
         />
       </label>
     </section>
+  );
+}
+
+/** The honest wait: from the real queue, not a time you booked. */
+function ReadyIn({ quote, busy }) {
+  if (busy)
+    return (
+      <span className="tag tag-warn">
+        <Icon name="clock" size={16} /> Kitchen full, about {span(busy.wait_minutes)} wait
+      </span>
+    );
+  if (!quote) return null;
+  const at = new Date(Date.now() + quote.ready_in * 60_000);
+  return (
+    <span className="tag" title={`${quote.ahead} orders ahead of you`}>
+      <Icon name="clock" size={16} /> Ready around {clock(at)}
+      <span className="muted">· {span(quote.ready_in)}</span>
+    </span>
   );
 }
 
@@ -305,9 +250,7 @@ function Ideas({ canteenId, lines, menu }) {
   const find = (id) => menu?.find((i) => i.id === id);
   if (closed || !data || !menu) return null;
   const pairs = data.pairs.filter((p) => find(p.item_id) && !lines.some((l) => l.id === p.item_id));
-  const swap =
-    data.swap && lines.some((l) => l.id === data.swap.instead_of) && find(data.swap.item_id);
-  if (!pairs.length && !swap) return null;
+  if (!pairs.length) return null;
   return (
     <div className="ideas">
       <header className="row spread">
@@ -353,34 +296,6 @@ function Ideas({ canteenId, lines, menu }) {
             </li>
           );
         })}
-        {swap && (
-          <li className="idea">
-            <Dish name={swap.name} category={swap.category} />
-            <span className="grow">
-              <b>{swap.name} instead?</b>
-              <small className="muted">
-                In place of {lines.find((l) => l.id === data.swap.instead_of).name}
-              </small>
-              <span className="row wrap tags">
-                {data.swap.why.map((w) => (
-                  <span key={w} className="tag tag-good">
-                    {w}
-                  </span>
-                ))}
-              </span>
-            </span>
-            <Button
-              kind="soft"
-              onClick={() => {
-                const old = lines.find((l) => l.id === data.swap.instead_of);
-                putOnPlate(swap, Math.min(old.qty, swap.stock_left ?? old.qty), null);
-                putOnPlate(old, 0, null);
-              }}
-            >
-              Swap
-            </Button>
-          </li>
-        )}
       </ul>
     </div>
   );

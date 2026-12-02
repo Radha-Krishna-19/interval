@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { api } from './api';
 import { setZone } from './time';
 
-const START = { org_name: '', timezone: 'Asia/Kolkata', email_domains: [], ai: false };
+const START = { org_name: '', timezone: 'Asia/Kolkata', email_domains: [] };
 const ConfigContext = createContext(START);
 export const useConfig = () => useContext(ConfigContext);
 

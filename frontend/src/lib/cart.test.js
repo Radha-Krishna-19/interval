@@ -48,21 +48,19 @@ test('limits: 10 of a dish, the stock left, 3 canteens, 20 dishes', () => {
   expect(setQty(many, dish('d20'), 1).refused).toBeTruthy();
 });
 
-test('removing the last dish of a canteen forgets its time and note', () => {
+test('removing the last dish of a canteen forgets its note', () => {
   let cart = {
     ...fill([dish('dosa'), 1], [dish('rice', 'b'), 1]),
-    slots: { a: 't1', b: 't2' },
-    notes: { a: 'hot' },
+    notes: { a: 'hot', b: 'mild' },
   };
   cart = setQty(cart, dish('dosa'), 0).cart;
-  expect(cart.slots).toEqual({ b: 't2' });
-  expect(cart.notes).toEqual({});
+  expect(cart.notes).toEqual({ b: 'mild' });
   expect(canteensOf(cart)).toEqual(['b']);
 });
 
 test('the server is never sent a price', () => {
   const text = JSON.stringify(payloadOf(fill([dish('dosa'), 1])));
-  expect(text).not.toMatch(/price|total|name/);
+  expect(text).not.toMatch(/price|total|name|slot|time/);
 });
 
 test('same cart keeps its key; any change gets a new one', () => {

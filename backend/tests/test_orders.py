@@ -467,9 +467,26 @@ class TestReports:
         r = (await m.get("/reports/sales", params=q)).json()
         assert (r["orders"], r["revenue"], r["average"]) == (2, 110, 55.0)
         assert r["by_hour"] == [{"hour": 9, "orders": 2, "revenue": 110}]  # when ordered
+        assert (r["no_shows"], r["refunds"], r["refunded"]) == (0, 0, 0)
         assert [(x["name"], x["qty"]) for x in r["top_items"]] == [("Dosa", 2), ("Tea", 1)]
         q = {"start": "2026-12-02", "end": "2026-12-03"}
         assert (await m.get("/reports/sales", params=q)).json()["orders"] == 0
+
+    async def test_no_shows_and_refunds_are_shown_apart(self, w):
+        c, crew = await w.as_(), await w.as_("crew", "north")
+        item = await w.item(price=30)
+        gone = await w.order(c, item)
+        await ready(w, crew, gone)
+        back = await w.order(c, item)
+        await c.post(f"/orders/{back['id']}/cancel", json={})
+        w.after(minutes=31)
+        await c.post("/auth/refresh")
+        await c.get(f"/orders/{gone['id']}")  # the no-show is noticed
+        m = await w.as_("manager", "north")
+        q = {"start": "2026-12-01", "end": "2026-12-01"}
+        r = (await m.get("/reports/sales", params=q)).json()
+        assert (r["revenue"], r["no_shows"], r["no_show_money"]) == (0, 1, 30)
+        assert (r["refunds"], r["refunded"]) == (1, 30)
 
     async def test_managers_see_their_canteen_only(self, w):
         c, admin = await w.as_(), await w.as_("admin")
@@ -500,3 +517,13 @@ class TestReports:
         await c.post("/auth/refresh")
         r = (await c.get("/reports/spending")).json()
         assert r == {"today": 0, "week": 70, "month": 70}
+
+    async def test_spending_counts_paid_money_not_refunds(self, w):
+        c, item = await w.as_(), await w.item(price=40)
+        await w.order(c, item, pay=False)  # never paid
+        kept = await w.order(c, item)
+        back = await w.order(c, item)
+        await c.post(f"/orders/{back['id']}/cancel", json={})  # refunded
+        assert kept["status"] == "PLACED"
+        r = (await c.get("/reports/spending")).json()
+        assert r == {"today": 40, "week": 40, "month": 40}

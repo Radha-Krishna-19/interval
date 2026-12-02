@@ -84,13 +84,23 @@ export default function Sales() {
         {(r) =>
           r.orders === 0 ? (
             <Empty title="No sales in these dates">
-              <p>Only collected orders count: that is when money changes hands.</p>
+              <p>Sales count food that was handed over. No-shows and refunds are listed apart.</p>
             </Empty>
           ) : (
             <div className="dash">
               <Stat label="Revenue" value={r.revenue} format={rupees} />
               <Stat label="Orders collected" value={r.orders} />
               <Stat label="Average order" value={Math.round(r.average)} format={rupees} />
+              <Stat
+                label={`Refunded (${r.refunds} ${r.refunds === 1 ? 'order' : 'orders'})`}
+                value={r.refunded}
+                format={rupees}
+              />
+              <Stat
+                label={`Paid, not collected (${r.no_shows})`}
+                value={r.no_show_money}
+                format={rupees}
+              />
               <Hours rows={r.by_hour} />
               <Ranked
                 title="Top dishes"

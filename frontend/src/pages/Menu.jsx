@@ -1,13 +1,11 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { putOnPlate } from '../lib/plate';
-import { useConfig } from '../lib/config';
-import { avoided, profileOf, sections, suits } from '../lib/food';
+import { profileOf, sections, suits } from '../lib/food';
 import { rupees } from '../lib/format';
-import { describeBreak, nextBreak, opensNext } from '../lib/interval';
+import { opensNext } from '../lib/opening';
 import { useSpin } from '../lib/motion';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { disk } from '../lib/store';
@@ -16,17 +14,7 @@ import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
 import { Picture } from '../ui/Picture';
-import {
-  Button,
-  Empty,
-  FoodMark,
-  Loaded,
-  Problem,
-  Sheet,
-  Skeleton,
-  Stepper,
-  useAction,
-} from '../ui/kit';
+import { Button, Empty, FoodMark, Loaded, Sheet, Skeleton, Stepper } from '../ui/kit';
 
 const Price = ({ item }) => (
   <span className="price num">
@@ -69,7 +57,6 @@ function CanteenMenu({ canteen, canteens }) {
   const [find, setFind] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState(null); // the dish whose details are showing
-  const [help, setHelp] = useState(false);
   const text = useDeferredValue(find.trim().toLowerCase());
 
   const items = menu.data?.items;
@@ -100,7 +87,6 @@ function CanteenMenu({ canteen, canteens }) {
   const dish = open && items?.find((i) => i.id === open);
   return (
     <>
-      <BreakStrip breaks={user.breaks} />
       <nav className="chips scroll" aria-label="Canteens">
         {canteens.map((c) => (
           <Link
@@ -121,6 +107,7 @@ function CanteenMenu({ canteen, canteens }) {
         </div>
         <OpenState canteen={canteen} />
       </header>
+      {canteen.open_now && <KitchenStrip canteen={canteen} />}
       <div className="tools">
         <label className="search">
           <Icon name="search" size={20} />
@@ -132,9 +119,6 @@ function CanteenMenu({ canteen, canteens }) {
             onChange={(e) => setFind(e.target.value)}
           />
         </label>
-        <Button kind="soft" icon="bulb" onClick={() => setHelp(true)}>
-          Help me choose
-        </Button>
       </div>
 
       <Loaded load={menu} skeleton={<Skeleton n={4} className="tiles" />}>
@@ -163,7 +147,6 @@ function CanteenMenu({ canteen, canteens }) {
                     <Tile
                       key={i.id}
                       item={i}
-                      profile={profile}
                       wide={n === 0 && list.length % 2 === 1}
                       onOpen={() => setOpen(i.id)}
                     />
@@ -183,8 +166,8 @@ function CanteenMenu({ canteen, canteens }) {
               <p className="center">
                 <Button kind="plain" onClick={() => setShowAll(!showAll)}>
                   {showAll
-                    ? 'Hide dishes I avoid'
-                    : `Show ${view.hidden} hidden by your food choices`}
+                    ? 'Hide dishes outside my diet'
+                    : `Show ${view.hidden} hidden by your diet choice`}
                 </Button>
               </p>
             )}
@@ -193,52 +176,35 @@ function CanteenMenu({ canteen, canteens }) {
       </Loaded>
 
       <Sheet open={!!dish} onClose={() => setOpen(null)} title={dish?.name ?? ''}>
-        {dish && <Details item={dish} profile={profile} />}
-      </Sheet>
-      <Sheet open={help} onClose={() => setHelp(false)} title="Help me choose">
-        {help && (
-          <Helper
-            onPick={(i) => {
-              setHelp(false);
-              setOpen(i.item_id);
-            }}
-            canteenId={canteen.id}
-          />
-        )}
+        {dish && <Details item={dish} />}
       </Sheet>
     </>
   );
 }
 
-/** Two bars (classes) with the plate travelling through the gap: the logo, telling the time. */
-function BreakStrip({ breaks }) {
-  const now = useNow();
-  const b = nextBreak(breaks ?? [], now);
-  if (!b)
-    return (
-      <Link to="/me#breaks" viewTransition className="strip strip-new">
-        <Icon name="calendar" />
-        <span>
-          <b>When is your interval?</b>
-          <small>Save your breaks and pickup times choose themselves.</small>
-        </span>
-        <Icon name="next" size={20} />
-      </Link>
-    );
-  const length = b.on ? b.wait * -1 + b.left : 1;
-  const done = b.on ? 1 - b.left / length : 0;
+/** The queue right now, so nobody pays for food they can't get in their break. */
+function KitchenStrip({ canteen }) {
+  const q = useLoad(`/canteens/${canteen.id}/kitchen`, { every: 30_000 });
+  if (!q.data) return null;
+  const { ahead, wait_minutes: wait, busy } = q.data;
   return (
-    <div className={`strip ${b.on ? 'on' : ''}`}>
-      <span className="strip-art" style={{ '--done': done }} aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
+    <p className={`strip ${busy ? 'strip-busy' : ''}`} role="status">
+      <Icon name="clock" />
       <span>
-        <b>{b.on ? `Interval now: ${span(b.left)} left` : `Interval in ${span(b.wait)}`}</b>
-        <small>{describeBreak(b)}</small>
+        <b>
+          {busy
+            ? 'The kitchen is full right now'
+            : wait <= 1
+              ? 'No queue. Food in a few minutes'
+              : `About ${span(wait)} before your order starts`}
+        </b>
+        <small>
+          {busy
+            ? `New orders open again when the wait drops under ${canteen.max_wait_minutes} minutes.`
+            : `${ahead} ${ahead === 1 ? 'order' : 'orders'} ahead. Times update as the kitchen works.`}
+        </small>
       </span>
-    </div>
+    </p>
   );
 }
 
@@ -289,8 +255,7 @@ function Add({ item }) {
   );
 }
 
-function Tile({ item, profile, wide, small, onOpen }) {
-  const bad = profile ? avoided(item, profile) : [];
+function Tile({ item, wide, small, onOpen }) {
   const few = item.stock_left !== null && item.stock_left <= 8 && !item.sold_out;
   return (
     <li
@@ -311,7 +276,6 @@ function Tile({ item, profile, wide, small, onOpen }) {
             </span>
           )}
           {few && <span className="few">{item.stock_left} left</span>}
-          {bad.length > 0 && <span className="bad">Contains {bad.join(', ')}</span>}
         </span>
       </button>
       <span className="tile-buy">
@@ -365,19 +329,11 @@ function Combos({ combos, items, profile }) {
   );
 }
 
-function Details({ item, profile }) {
+function Details({ item }) {
   const { favourites } = usePrefs();
   const spin = useSpin();
   const now = useNow();
   const loved = favourites.includes(item.id);
-  const bad = avoided(item, profile);
-  const n = item.nutrition;
-  const facts = n && [
-    ['Protein', `${n.protein} g`],
-    ['Fibre', `${n.fiber} g`],
-    ['Carbs', `${n.carbs} g`],
-    ...(profile.show_calories ? [['Energy', `${n.calories} kcal`]] : []),
-  ];
   return (
     <div className="details stack">
       <div className="details-art tile">
@@ -400,23 +356,8 @@ function Details({ item, profile }) {
         )}
       </p>
       {item.description && <p>{item.description}</p>}
-      {bad.length > 0 && (
-        <p className="problem">You avoid {bad.join(' and ')}, and this contains it.</p>
-      )}
-      {facts && (
-        <dl className="facts">
-          {facts.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd className="num">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <p className="small muted">
-        {item.allergens.length ? `Contains ${item.allergens.join(', ')}. ` : ''}
-        Serious allergy? Ask at the counter too: kitchens share pans.
-      </p>
+      {item.note && <p className="dish-note">{item.note}</p>}
+      <p className="small muted">Serious allergy? Ask at the counter too: kitchens share pans.</p>
       <div className="row spread details-buy">
         <button
           type="button"
@@ -435,79 +376,6 @@ function Details({ item, profile }) {
         </button>
         <Add item={item} />
       </div>
-    </div>
-  );
-}
-
-function Helper({ canteenId, onPick }) {
-  const { ai } = useConfig();
-  const [text, setText] = useState('');
-  const [answer, setAnswer] = useState(null);
-  const { run, busy, error } = useAction(async (said) => {
-    setText(said);
-    setAnswer(
-      await api('/assistant/mood', { method: 'POST', body: { text: said, canteen_id: canteenId } }),
-    );
-  });
-  return (
-    <div className="stack">
-      <p className="muted">
-        How are you feeling, or what do you need? Only dishes you can eat and buy now are suggested.
-      </p>
-      <div className="chips">
-        {['Tired', 'Exam stress', 'After the gym', 'Have a cold', 'Upset stomach'].map((t) => (
-          <button type="button" key={t} className="chip" onClick={() => run(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) run(text.trim());
-        }}
-      >
-        <label className="search grow">
-          <span className="sr">Describe it</span>
-          <input
-            value={text}
-            maxLength={200}
-            placeholder="Something light under ₹50"
-            onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-        <Button type="submit" busy={busy}>
-          Ask
-        </Button>
-      </form>
-      <Problem error={error} />
-      {answer && (
-        <div className="stack answer" key={answer.tip}>
-          <p>{answer.tip}</p>
-          <ul className="stack">
-            {answer.items.map((i, n) => (
-              <li key={i.item_id} style={{ '--i': n }}>
-                <button type="button" className="pick clay" onClick={() => onPick(i)}>
-                  <Dish name={i.name} />
-                  <span>
-                    <b>{i.name}</b>
-                    <small className="muted">{i.why}</small>
-                  </span>
-                  <Icon name="next" size={20} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!answer.items.length && <p className="muted">Nothing suitable is left right now.</p>}
-          <p className="small muted">{answer.note}</p>
-        </div>
-      )}
-      <p className="small muted">
-        {ai
-          ? 'Uses an AI model. It sees your words and the menu, never your name. Please leave out private health details.'
-          : 'Fixed rules, not AI.'}
-      </p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
-import { ALLERGENS, rupees } from '../lib/format';
+import { rupees } from '../lib/format';
 import { sections } from '../lib/food';
 import { CanteenPicker, useStaffCanteen } from '../lib/staff';
 import { useLoad } from '../lib/useLoad';
@@ -20,14 +20,6 @@ import {
   toast,
   useAction,
 } from '../ui/kit';
-
-const NUTRITION = [
-  ['calories', 'Energy (kcal)'],
-  ['protein', 'Protein (g)'],
-  ['carbs', 'Carbs (g)'],
-  ['fat', 'Fat (g)'],
-  ['fiber', 'Fibre (g)'],
-];
 
 export default function ManageMenu() {
   const staff = useStaffCanteen();
@@ -106,24 +98,17 @@ function DishForm({ dish, canteenId, categories, done }) {
   const [name, setName] = useState(dish.name ?? '');
   const [category, setCategory] = useState(dish.category ?? '');
   const [type, setType] = useState(dish.food_type ?? 'veg');
-  const [has, setHas] = useState(dish.allergens ?? []);
   const { run, busy, error } = useAction(async (f) => {
-    const filled = NUTRITION.filter(([k]) => f[k] !== '');
     const body = {
       name,
       category,
       food_type: type,
-      allergens: has,
+      note: f.note.trim(),
       description: f.description,
       price: Math.round(Number(f.price)),
       prep_minutes: Math.round(Number(f.prep_minutes)),
       daily_stock: f.daily_stock === '' ? null : Math.round(Number(f.daily_stock)),
       image_url: f.image_url || null,
-      // all five numbers or none: half a label would mislead
-      nutrition:
-        filled.length === NUTRITION.length
-          ? Object.fromEntries(filled.map(([k]) => [k, Number(f[k])]))
-          : null,
     };
     if (dish.id) await api(`/menu/${dish.id}`, { method: 'PATCH', body });
     else await api(`/canteens/${canteenId}/menu`, { method: 'POST', body });
@@ -203,13 +188,14 @@ function DishForm({ dish, canteenId, categories, done }) {
         />
       </div>
       <Field
-        label="Minutes to cook"
+        label="Minutes to make one order"
         name="prep_minutes"
         type="number"
-        min="0"
-        max="180"
+        min="1"
+        max="60"
         required
-        defaultValue={dish.prep_minutes ?? 10}
+        defaultValue={dish.prep_minutes ?? 5}
+        hint="Made fresh: cooking time. Cooked in bulk (biryani, meals): just serving time."
       />
       <Chips
         label="Type"
@@ -221,39 +207,14 @@ function DishForm({ dish, canteenId, categories, done }) {
           ['non-veg', 'Non-veg'],
         ]}
       />
-      <div>
-        <p>Contains</p>
-        <div className="chips" role="group" aria-label="Contains">
-          {ALLERGENS.map((a) => (
-            <button
-              key={a}
-              type="button"
-              className="chip"
-              aria-pressed={has.includes(a)}
-              onClick={() => setHas(has.includes(a) ? has.filter((x) => x !== a) : [...has, a])}
-            >
-              {a}
-            </button>
-          ))}
-        </div>
-      </div>
-      <details open={!!dish.nutrition}>
-        <summary>Nutrition (optional, fill in all five)</summary>
-        <div className="two gap">
-          {NUTRITION.map(([k, label]) => (
-            <Field
-              key={k}
-              label={label}
-              name={k}
-              type="number"
-              min="0"
-              max="5000"
-              step="0.1"
-              defaultValue={dish.nutrition?.[k] ?? ''}
-            />
-          ))}
-        </div>
-      </details>
+      <Field
+        label="Note shown with the dish (optional)"
+        name="note"
+        maxLength={120}
+        placeholder="Contains peanuts"
+        defaultValue={dish.note ?? ''}
+        hint="Write what you know for certain. Students with allergies read this."
+      />
       <Field
         label="Photo link (https)"
         name="image_url"

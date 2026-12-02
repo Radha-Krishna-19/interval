@@ -21,13 +21,18 @@ const LANES = [
 export default function Kitchen() {
   const staff = useStaffCanteen();
   const load = useLoad(staff.id && `/orders/board/${staff.id}`, { every: 20_000 });
+  const queue = useLoad(staff.id && `/canteens/${staff.id}/kitchen`, { every: 20_000 });
   const [lane, setLane] = useState('PLACED'); // only matters on a phone: one lane at a time
   const [code, setCode] = useState(null);
   const [drop, setDrop] = useState(null);
   const [prep, setPrep] = useState(false);
   const known = useRef(null);
 
-  useLive((m) => (!m || m.canteen_id === staff.id) && load.reload());
+  useLive((m) => {
+    if (m && m.canteen_id !== staff.id) return;
+    load.reload();
+    queue.reload();
+  });
   useAwake();
 
   // Ring for orders that weren't on the board a moment ago.
@@ -77,6 +82,7 @@ export default function Kitchen() {
         <div className="row wrap">
           <h1>Kitchen</h1>
           <CanteenPicker staff={staff} />
+          {queue.data && staff.canteen && <QueueState q={queue.data} canteen={staff.canteen} />}
         </div>
         <div className="row wrap">
           <Button kind="soft" icon="menu" onClick={() => setPrep(true)}>
@@ -158,6 +164,22 @@ export default function Kitchen() {
   );
 }
 
+/** What a student sees on the menu right now, so the crew knows what was promised. */
+function QueueState({ q, canteen }) {
+  if (canteen.orders_paused) return <span className="tag tag-warn">Paused by you</span>;
+  if (q.busy)
+    return (
+      <span className="tag tag-bad">
+        Full: new orders refused until the wait drops under {canteen.max_wait_minutes} min
+      </span>
+    );
+  return (
+    <span className="tag">
+      New orders wait about <b className="num">{span(q.wait_minutes)}</b>
+    </span>
+  );
+}
+
 const QUIET = {
   PLACED: 'No new orders',
   PREPARING: 'Nothing on the stove',
@@ -204,20 +226,28 @@ function Pause({ staff }) {
   );
 }
 
+const paidAt = (o) => o.history.find((h) => h.status === 'PLACED')?.at ?? o.created_at;
+
 function TicketCard({ order, verb, onGo, onDrop }) {
   const now = useNow(15_000);
-  const min = minutesUntil(order.slot_start, now);
-  const heat = order.status === 'READY' ? '' : min < 0 ? 'late' : min <= 5 ? 'soon' : '';
+  const min = minutesUntil(order.ready_by, now);
+  const waited = -minutesUntil(paidAt(order), now);
+  const heat = order.status === 'READY' ? '' : order.late ? 'late' : min <= 2 ? 'soon' : '';
   const [busy, setBusy] = useState(false);
   return (
     <li className={`ticket clay ${heat} t-${order.status}`}>
       <header className="row spread">
         <strong className="num">{order.token}</strong>
         <span className="ticket-time">
-          <b className="num">{clock(order.slot_start)}</b>
+          <b className="num">
+            {order.status === 'READY' ? 'Waiting' : `Due ${clock(order.ready_by)}`}
+          </b>
           <small>
-            {min >= 0 ? `in ${span(min)}` : `${span(min)} ago`}
-            {heat === 'late' && ', late'}
+            {order.status === 'READY'
+              ? `ready ${span(-minutesUntil(order.history.at(-1).at, now))} ago`
+              : heat === 'late'
+                ? `late by ${span(-min)}`
+                : `ordered ${span(Math.max(0, waited))} ago`}
           </small>
         </span>
       </header>
@@ -242,7 +272,6 @@ function TicketCard({ order, verb, onGo, onDrop }) {
           }}
         >
           {verb}
-          {order.status === 'READY' && `, ${rupees(order.total)}`}
         </Button>
         {order.status !== 'READY' && (
           <button
@@ -270,7 +299,7 @@ function CodePad({ order, act, onDone }) {
       setDigits('');
       throw e;
     }
-    toast(`Token ${order.token} handed over, ${rupees(order.total)}`);
+    toast(`Token ${order.token} handed over`);
     onDone();
   });
   const override = useAction(async (f) => {
@@ -316,15 +345,13 @@ function CodePad({ order, act, onDone }) {
         />
         <Problem error={override.error} />
         <Button type="submit" busy={override.busy}>
-          Hand over, {rupees(order.total)}
+          Hand over
         </Button>
       </form>
     );
   return (
     <div className="stack pad-box">
-      <p>
-        Collect <b className="num">{rupees(order.total)}</b>, then type their code.
-      </p>
+      <p>Paid in the app ({rupees(order.total)}). Type the code they read out.</p>
       <div
         role="img"
         className={`dots ${error ? 'wrong' : ''}`}
@@ -373,7 +400,9 @@ function CancelForm({ order, act, onDone }) {
   });
   return (
     <div className="stack">
-      <p>The customer sees this reason at once.</p>
+      <p>
+        The customer sees this reason at once and gets all {rupees(order.total)} back automatically.
+      </p>
       <div className="chips">
         {['Ran out of it', 'Kitchen is closing', 'Equipment problem'].map((r) => (
           <button
@@ -408,9 +437,8 @@ function CookNext({ orders }) {
     const out = new Map();
     for (const o of orders) {
       if (o.status === 'READY') continue;
-      const min = minutesUntil(o.slot_start, now);
-      const when =
-        min < 0 ? 'Late' : min <= 15 ? 'Next 15 minutes' : min <= 45 ? 'Next 45 minutes' : 'Later';
+      const min = minutesUntil(o.ready_by, now);
+      const when = o.late ? 'Late' : min <= 10 ? 'Due in 10 minutes' : 'After that';
       if (!out.has(when)) out.set(when, new Map());
       for (const l of o.items) {
         const g = out.get(when);

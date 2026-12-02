@@ -63,9 +63,13 @@ function List({ orders }) {
               label={
                 o.status === 'READY'
                   ? 'Ready. Tap for your code'
-                  : minutesUntil(o.slot_start, now) > 0
-                    ? `${STATUS[o.status]}, ${span(minutesUntil(o.slot_start, now))} to go`
-                    : STATUS[o.status]
+                  : o.status === 'PAYING'
+                    ? 'Not paid yet. Tap to pay'
+                    : o.late
+                      ? `${STATUS[o.status]}, running late`
+                      : minutesUntil(o.ready_by, now) > 0
+                        ? `${STATUS[o.status]}, about ${span(minutesUntil(o.ready_by, now))}`
+                        : STATUS[o.status]
               }
             />
           </Link>
@@ -106,7 +110,7 @@ function Past({ order, canteen }) {
         <span className="grow">
           <b>{order.items.map((l) => l.name).join(', ')}</b>
           <small className="muted">
-            {canteen}, {dateText(order.slot_start)}, {rupees(order.total)}
+            {canteen}, {dateText(order.created_at)}, {rupees(order.total)}
             {order.status !== 'COLLECTED' && `, ${STATUS[order.status].toLowerCase()}`}
           </small>
         </span>

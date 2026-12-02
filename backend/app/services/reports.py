@@ -6,7 +6,7 @@ from ..core.context import Ctx
 from ..core.errors import AppError
 from ..core.roles import Actor, Role, ensure_canteen
 from .clock import midnight
-from .statuses import COLLECTED
+from .statuses import COLLECTED, EXPIRED
 
 
 def _named(rows: list[dict], name: str) -> list[dict]:
@@ -20,10 +20,14 @@ async def sales(ctx: Ctx, actor: Actor, start: date, end: date, canteen_id: str 
         canteen_id = canteen_id or actor.canteen_id  # managers: their own canteen only
         ensure_canteen(actor, canteen_id)
     until = midnight(ctx, end + timedelta(days=1))
-    # Only COLLECTED counts: money that really changed hands.
-    match = {"status": COLLECTED, "created_at": {"$gte": midnight(ctx, start), "$lt": until}}
+    # Sales = food handed over. Paid-but-not-collected (no-shows) and refunds are shown
+    # separately, so the owner sees where money went without them being mixed in.
+    when = {"$gte": midnight(ctx, start), "$lt": until}
+    match = {"status": COLLECTED, "created_at": when}
     if canteen_id:
         match["canteen_id"] = canteen_id
+    side = {k: v for k, v in match.items() if k != "status"}
+    side["paid"] = True
     totals = {"orders": {"$sum": 1}, "revenue": {"$sum": "$total"}}
     hour = {"$hour": {"date": "$created_at", "timezone": ctx.settings.timezone}}
     per_item = {
@@ -52,6 +56,19 @@ async def sales(ctx: Ctx, actor: Actor, start: date, end: date, canteen_id: str 
         },
     ]
     [r] = await (await ctx.db.orders.aggregate(pipeline)).to_list(1)
+    money = [
+        {"$match": side},
+        {
+            "$group": {
+                "_id": None,
+                "no_shows": {"$sum": {"$cond": [{"$eq": ["$status", EXPIRED]}, 1, 0]}},
+                "no_show_money": {"$sum": {"$cond": [{"$eq": ["$status", EXPIRED]}, "$total", 0]}},
+                "refunds": {"$sum": {"$cond": [{"$gt": ["$refund", None]}, 1, 0]}},
+                "refunded": {"$sum": {"$ifNull": ["$refund.amount", 0]}},
+            }
+        },
+    ]
+    m = (await (await ctx.db.orders.aggregate(money)).to_list(1)) or [{}]
     total = r["total"][0] if r["total"] else {"orders": 0, "revenue": 0}
     average = round(total["revenue"] / total["orders"], 2) if total["orders"] else 0
     return {
@@ -61,6 +78,10 @@ async def sales(ctx: Ctx, actor: Actor, start: date, end: date, canteen_id: str 
         "by_canteen": _named(r["by_canteen"], "canteen_id"),
         "by_hour": _named(r["by_hour"], "hour"),
         "top_items": _named(r["top_items"], "item_id"),
+        "no_shows": m[0].get("no_shows", 0),
+        "no_show_money": m[0].get("no_show_money", 0),
+        "refunds": m[0].get("refunds", 0),
+        "refunded": m[0].get("refunded", 0),
     }
 
 
@@ -76,9 +97,11 @@ async def spending(ctx: Ctx, actor: Actor) -> dict:
     for name, day in starts.items():
         since = {"$gte": ["$created_at", midnight(ctx, day)]}
         group[name] = {"$sum": {"$cond": [since, "$total", 0]}}
+    # Money that really left their pocket: paid, and not given back.
     match = {
         "customer_id": actor.id,
-        "status": COLLECTED,
+        "paid": True,
+        "refund": None,
         "created_at": {"$gte": midnight(ctx, min(starts.values()))},
     }
     rows = await (await ctx.db.orders.aggregate([{"$match": match}, {"$group": group}])).to_list(1)

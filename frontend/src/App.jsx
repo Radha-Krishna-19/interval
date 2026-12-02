@@ -23,7 +23,6 @@ const Orders = pick('Orders');
 const Order = pick('Order');
 const Landing = lazy(() => import('./pages/Landing'));
 const Me = lazy(() => import('./pages/Me'));
-const Plan = lazy(() => import('./pages/Plan'));
 const StaffShell = lazy(() => import('./ui/StaffShell'));
 const Kitchen = lazy(() => import('./pages/Kitchen'));
 const Stock = lazy(() => import('./pages/Stock'));
@@ -81,7 +80,6 @@ const TITLES = {
   orders: 'Orders',
   me: 'You',
   account: 'You',
-  plan: 'Week plan',
   kitchen: 'Kitchen',
   manage: 'Manage',
   wall: 'Now serving',
@@ -159,7 +157,6 @@ const router = createBrowserRouter([
           { path: '/orders', element: <Orders /> },
           { path: '/orders/:orderId', element: <Order /> },
           { path: '/me', element: <Me /> },
-          { path: '/plan', element: <Plan /> },
         ],
       },
       {

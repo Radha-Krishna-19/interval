@@ -2,17 +2,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { csvCell } from '../pages/Sales';
-import { avoided, sections, suits } from '../lib/food';
+import { sections, suits } from '../lib/food';
 import { Dish } from './Dish';
 import { Token, Track } from './Token';
-import { Wheel } from './Wheel';
 import { Stepper, useAction } from './kit';
 
 const order = (status, more) => ({
   id: 'o',
   token: 7,
   status,
-  slot_start: '2026-12-01T05:30:00Z',
+  ready_by: '2026-12-01T05:30:00Z',
   history: [],
   ...more,
 });
@@ -35,29 +34,10 @@ test('the track marks where the order is', () => {
   expect(screen.getByText('Cooking').closest('li')).toHaveAttribute('aria-current', 'step');
 });
 
-test('the wheel works from the keyboard and says what is full', async () => {
-  const slots = ['05:00', '05:10', '05:20'].map((t, i) => ({
-    start: `2026-12-01T${t}:00Z`,
-    left: i === 1 ? 0 : 5,
-    available: i !== 1,
-  }));
-  const change = vi.fn();
-  render(
-    <Wheel
-      slots={slots}
-      value={slots[0].start}
-      onChange={change}
-      inside={new Set()}
-      capacity={20}
-      label="Time"
-    />,
-  );
-  screen.getByRole('listbox').focus();
-  await userEvent.keyboard('{ArrowDown}');
-  expect(change).toHaveBeenCalledWith(slots[1].start);
-  expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-disabled', 'true');
-  await userEvent.keyboard('{End}');
-  expect(change).toHaveBeenLastCalledWith(slots[2].start);
+test('an unpaid ticket says so instead of a time', () => {
+  render(<Token order={order('PAYING')} canteen="North" />);
+  expect(screen.getByText('Unpaid')).toBeInTheDocument();
+  expect(screen.getByText('Waiting for payment')).toBeInTheDocument();
 });
 
 test('a second tap while the first is still running does nothing', async () => {
@@ -95,15 +75,13 @@ test('every dish gets a picture, always the same one', () => {
   }
 });
 
-test('food rules: allergens and diet', () => {
-  const milk = { allergens: ['dairy'], food_type: 'veg' };
-  const egg = { allergens: ['egg'], food_type: 'egg' };
-  expect(suits(milk, { diet: 'all', avoid: ['dairy'] })).toBe(false);
-  expect(avoided(milk, { avoid: ['dairy', 'nuts'] })).toEqual(['dairy']);
-  expect([suits(egg, { diet: 'veg', avoid: [] }), suits(egg, { diet: 'egg', avoid: [] })]).toEqual([
-    false,
-    true,
-  ]);
+test('food rules: diet only, never a guess about allergens', () => {
+  const egg = { food_type: 'egg' };
+  expect([
+    suits(egg, { diet: 'veg' }),
+    suits(egg, { diet: 'egg' }),
+    suits(egg, { diet: 'all' }),
+  ]).toEqual([false, true, true]);
 });
 
 test('sold-out dishes go last and lonely sections are gathered', () => {

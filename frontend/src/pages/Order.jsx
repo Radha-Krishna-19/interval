@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../lib/api';
+import { useConfig } from '../lib/config';
 import { rupees } from '../lib/format';
 import { useLive } from '../lib/live';
 import { orderAgain } from '../lib/plate';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { chime } from '../lib/motion';
 import { clock, dateText, minutesUntil, span, useNow } from '../lib/time';
-import { useLoad } from '../lib/useLoad';
+import { clearCache, useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Icon } from '../ui/Icon';
+import { Pay } from '../ui/Pay';
 import { Token, Track } from '../ui/Token';
 import { Button, Loaded, Problem, Sheet, toast, useAction } from '../ui/kit';
 
@@ -22,13 +24,18 @@ export function Order() {
 }
 
 function headline(order, now) {
-  const min = minutesUntil(order.slot_start, now);
+  const min = minutesUntil(order.ready_by, now);
   const why = order.history.at(-1)?.reason;
   switch (order.status) {
+    case 'PAYING':
+      return 'Pay to send it to the kitchen';
     case 'PLACED':
-      return min > 0 ? `Collect at ${clock(order.slot_start)}, in ${span(min)}` : 'Starting soon';
+      return order.late
+        ? 'Running a little late. Nearly there'
+        : `In the queue. Ready around ${clock(order.ready_by)}`;
     case 'PREPARING':
-      return min > 0 ? `On the stove. Ready around ${clock(order.slot_start)}` : 'Almost there';
+      if (order.late) return 'Running a little late. Nearly there';
+      return min > 1 ? `Cooking. Ready in about ${span(min)}` : 'Almost ready';
     case 'READY':
       return 'Come and get it';
     case 'COLLECTED':
@@ -47,11 +54,34 @@ function Ticket({ order, load }) {
   const { data } = useLoad('/canteens');
   const { sound } = usePrefs();
   const [sure, setSure] = useState(false);
+  const { org_name } = useConfig();
+  // Fresh from checkout, the payment comes with us; opened later, it is asked for.
+  const [payment, setPayment] = useState(state?.pay ?? null);
+  const [paying, setPaying] = useState(!!state?.pay);
+  useEffect(() => {
+    if (order.status !== 'PAYING' || payment) return;
+    api(`/payments/${order.payment_id}`).then(
+      (r) => setPayment(r.payment),
+      () => {},
+    );
+  }, [order.status, order.payment_id, payment]);
+  const paid = (r) => {
+    setPaying(false);
+    const mine = r.orders.find((o) => o.id === order.id);
+    if (mine) load.setData({ order: mine });
+    toast(
+      r.orders.length > 1
+        ? `Paid. ${r.orders.length} orders sent to the kitchens`
+        : 'Paid. Sent to the kitchen',
+    );
+    clearCache();
+  };
   const canteen = data?.canteens.find((c) => c.id === order.canteen_id)?.name ?? '';
   const cancel = useAction(async () => {
     try {
-      load.setData(await api(`/orders/${order.id}/cancel`, { method: 'POST', body: {} }));
-      toast('Order cancelled');
+      const r = await api(`/orders/${order.id}/cancel`, { method: 'POST', body: {} });
+      load.setData(r);
+      toast(r.order.refund ? `Cancelled. ${rupees(r.order.total)} refunded` : 'Order cancelled');
     } finally {
       setSure(false);
       load.reload();
@@ -69,6 +99,7 @@ function Ticket({ order, load }) {
   }, [slam]);
 
   const waiting = order.status === 'PLACED' || order.status === 'PREPARING';
+  const canCancel = order.status === 'PLACED' || order.status === 'PAYING';
   return (
     <div className="order-page stack">
       <h1 className="order-head" aria-live="polite">
@@ -85,6 +116,9 @@ function Ticket({ order, load }) {
           </span>
         )}
       </div>
+      {order.status === 'PAYING' && payment && (
+        <PayNow payment={payment} now={now} onPay={() => setPaying(true)} />
+      )}
       <Track order={order} />
       {waiting && <Nudge sound={sound} />}
       <section className="clay pad stack">
@@ -109,9 +143,21 @@ function Ticket({ order, load }) {
           </p>
         ))}
         <p className="row spread bill-total">
-          <span>{order.paid ? 'Paid' : 'Pay at the counter'}</span>
+          <span>{order.paid ? 'Paid in the app' : 'To pay'}</span>
           <span className="num">{rupees(order.total)}</span>
         </p>
+        {order.refund && (
+          <p className={`tag ${order.refund.status === 'done' ? 'tag-good' : 'tag-warn'}`}>
+            {order.refund.status === 'done'
+              ? `${rupees(order.refund.amount)} refunded to how you paid`
+              : `Refund of ${rupees(order.refund.amount)} on its way`}
+          </p>
+        )}
+        {order.status === 'EXPIRED' && order.paid && (
+          <p className="small muted">
+            Not collected within 30 minutes of being ready, so it was not refunded.
+          </p>
+        )}
         {order.saved > 0 && <p className="tag tag-good">You saved {rupees(order.saved)}</p>}
         {order.note && <p className="muted small">Note: {order.note}</p>}
         <p className="muted small">
@@ -121,7 +167,7 @@ function Ticket({ order, load }) {
       {order.status === 'COLLECTED' && !order.rated && <Rate order={order} load={load} />}
       {order.rated && <p className="muted center">Thanks for rating this order.</p>}
       <Problem error={cancel.error ?? again.error} />
-      {order.status === 'PLACED' && (
+      {canCancel && (
         <Button kind="plain" onClick={() => setSure(true)}>
           Cancel order
         </Button>
@@ -133,7 +179,11 @@ function Ticket({ order, load }) {
       )}
       <Sheet open={sure} onClose={() => setSure(false)} title="Cancel this order?">
         <div className="stack">
-          <p>Your pickup time and food go back to others. Nothing was charged.</p>
+          <p>
+            {order.paid
+              ? `The kitchen hasn't started, so all ${rupees(order.total)} comes back to you.`
+              : 'Nothing was paid, so nothing is charged. The food goes back on sale.'}
+          </p>
           <Button kind="bad" className="wide" busy={cancel.busy} onClick={cancel.run}>
             Yes, cancel it
           </Button>
@@ -142,6 +192,31 @@ function Ticket({ order, load }) {
           </Button>
         </div>
       </Sheet>
+      <Pay
+        payment={order.status === 'PAYING' ? payment : null}
+        open={paying}
+        org={org_name}
+        onPaid={paid}
+        onClose={(e) => {
+          setPaying(false);
+          if (e) toast(e.message, { kind: 'bad' });
+          load.reload();
+        }}
+      />
+    </div>
+  );
+}
+
+function PayNow({ payment, now, onPay }) {
+  const left = minutesUntil(payment.pay_by, now);
+  return (
+    <div className="nudge pay-now">
+      <Icon name="clock" />
+      <span className="grow">
+        <b>Not paid yet.</b>{' '}
+        {left > 0 ? `Your food is held for ${span(left)} more.` : 'Your hold is ending.'}
+      </span>
+      <Button onClick={onPay}>Pay {rupees(payment.amount)}</Button>
     </div>
   );
 }

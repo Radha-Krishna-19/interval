@@ -26,7 +26,7 @@ export function Token({ order, canteen, label, big = false, flip = true }) {
       <div className="face-in">
         <div className="row spread">
           <span>{canteen}</span>
-          <time>{clock(order.slot_start)}</time>
+          <time>{order.status === 'PAYING' ? 'Unpaid' : clock(order.ready_by)}</time>
         </div>
         <strong className="num">{order.token}</strong>
         <div className="row spread">
@@ -68,7 +68,7 @@ export function Token({ order, canteen, label, big = false, flip = true }) {
 }
 
 const STEPS = ['PLACED', 'PREPARING', 'READY', 'COLLECTED'];
-const NAMES = ['Received', 'Cooking', 'Ready', 'Collected'];
+const NAMES = ['Paid', 'Cooking', 'Ready', 'Collected'];
 
 export function Track({ order }) {
   const at = STEPS.indexOf(order.status);

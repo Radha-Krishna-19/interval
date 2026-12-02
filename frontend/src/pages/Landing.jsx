@@ -1,8 +1,8 @@
 import '../styles/landing.css';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { homeOf, useAuth } from '../lib/auth';
 import { useConfig } from '../lib/config';
-import { opensNext, suggestSlot } from '../lib/interval';
+import { opensNext } from '../lib/opening';
 import { flyToPlate, useSeen, useSpin } from '../lib/motion';
 import { clock, useNow } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
@@ -10,7 +10,6 @@ import { Brand } from '../ui/Brand';
 import { Dish } from '../ui/Dish';
 import { Icon, Logo } from '../ui/Icon';
 import { Token } from '../ui/Token';
-import { Wheel } from '../ui/Wheel';
 import { Button, Roll } from '../ui/kit';
 
 export default function Landing() {
@@ -41,7 +40,7 @@ export default function Landing() {
       </main>
       <footer className="foot">
         <span>Interval{org_name && ` at ${org_name}`}</span>
-        <span className="muted">Pay at the counter. Allergies and budgets stay private.</span>
+        <span className="muted">Payments are in test mode: no real money moves yet.</span>
       </footer>
     </div>
   );
@@ -70,8 +69,8 @@ function Hero({ start, signedIn }) {
             <p className="gap-time">10:50 to 11:10</p>
             <h1>Spend the break eating.</h1>
             <p>
-              Order before the bell. Your food is ready when you walk out, and you collect it with a
-              code instead of a queue.
+              Order and pay before the bell. You see the real queue and an honest ready time, and
+              you collect with a code instead of standing in line.
             </p>
             {start}
           </div>
@@ -105,7 +104,7 @@ function TryIt() {
       <h2 className="big-title">Three taps. Try them.</h2>
       <div className="try-grid">
         <TapDemo />
-        <WheelDemo />
+        <QueueDemo />
         <TicketDemo />
       </div>
     </section>
@@ -157,30 +156,33 @@ function TapDemo() {
   );
 }
 
-function WheelDemo() {
-  const slots = useMemo(() => {
-    const at = new Date();
-    at.setMinutes(Math.ceil(at.getMinutes() / 10) * 10 + 10, 0, 0);
-    return Array.from({ length: 18 }, (_, i) => ({
-      start: new Date(+at + i * 600_000).toISOString(),
-      left: [18, 12, 4, 0, 2, 9, 15][i % 7],
-      available: i % 7 !== 3,
-    }));
-  }, []);
-  const mine = useMemo(() => new Set([slots[5].start, slots[6].start]), [slots]);
-  const [value, setValue] = useState(() => suggestSlot([slots[5]], [], new Date()));
+/** The kitchen's real arithmetic, small enough to play with. */
+function QueueDemo() {
+  const [ahead, setAhead] = useState(6);
+  const lanes = 3;
+  const wait = Math.ceil((ahead * 5) / lanes);
+  const at = new Date(Date.now() + (wait + 6) * 60_000);
   return (
     <article className="demo clay">
-      <h3>Spin to a time in your break</h3>
-      <Wheel
-        slots={slots}
-        value={value}
-        onChange={setValue}
-        inside={mine}
-        capacity={20}
-        label="Example pickup times"
+      <h3>See the real wait</h3>
+      <p className="demo-queue">
+        <strong className="num">{ahead}</strong> orders ahead, {lanes} cooking at once
+      </p>
+      <input
+        type="range"
+        min="0"
+        max="15"
+        value={ahead}
+        aria-label="Orders ahead"
+        onChange={(e) => setAhead(Number(e.target.value))}
       />
-      <p className="muted small">Busy times fill up and close, so the kitchen never drowns.</p>
+      <p>
+        Ready around <b className="num">{clock(at)}</b>
+      </p>
+      <p className="muted small">
+        No booked times that everyone picks at once. When the wait gets too long, the canteen stops
+        taking orders instead of making you late for class.
+      </p>
     </article>
   );
 }
@@ -199,7 +201,7 @@ function TicketDemo() {
     id: 'demo',
     token: 42,
     status: STEPS[step][0],
-    slot_start: slot,
+    ready_by: slot,
     ...(step === 2 && { pickup_code: '481920' }),
   };
   return (
@@ -226,7 +228,7 @@ const DAY = [
   ['9:00', 'Operating Systems'],
   ['10:50', 'Dosa and coffee', 'Ordered in class time. Ready when you walk out.'],
   ['11:10', 'Compiler Design'],
-  ['12:50', 'Full meals', 'Pickup times are spread out, so lunch is not a crush.'],
+  ['12:50', 'Full meals', 'You see the queue before you pay, so lunch is not a gamble.'],
   ['1:40', 'Networks lab'],
   ['3:20', 'Last plates', 'What is left goes cheaper, instead of in the bin.'],
 ];
@@ -259,16 +261,16 @@ function Kitchens() {
         <article className="clay wide-cell">
           <Dish name="Full Meals" />
           <div>
-            <h3>Your health is not for sale</h3>
+            <h3>Paid means cooked</h3>
             <p>
-              Tell it what you avoid and it never suggests it. Every idea gives its real reason,
-              stays inside your budget, and can be switched off for good.
+              The kitchen only sees paid orders, so nothing is cooked for someone who never comes.
+              Cancel before cooking starts and every rupee comes back by itself.
             </p>
           </div>
         </article>
         <article className="clay">
           <h3>Savings that are real</h3>
-          <p>Combos and last plates come off by themselves. Your month shows what you saved.</p>
+          <p>Combos and last plates come off by themselves, worked out by the server.</p>
         </article>
         <article className="clay">
           <h3>Less waste</h3>

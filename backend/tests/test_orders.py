@@ -186,8 +186,12 @@ class TestRaces:
         assert len(tokens) == 12 and await w.stock_used(item) == 12
 
     async def test_parallel_checkouts_cannot_beat_the_limit_of_three(self, w):
-        c, item = await w.as_(), await w.item(prep_minutes=1)
-        rs = await asyncio.gather(*[w.checkout(c, w.cart(item)) for _ in range(8)])
+        # Two canteens on purpose: each canteen's kitchen check already makes checkouts AT
+        # ONE canteen wait for each other, which would hide a missing per-customer lock.
+        c = await w.as_()
+        a, b = await w.item(prep_minutes=1), await w.item("south", prep_minutes=1)
+        carts = [w.cart(a), w.cart(b, cid="south")] * 4
+        rs = await asyncio.gather(*[w.checkout(c, x) for x in carts])
         codes = [code(r) for r in rs]
         assert codes.count(201) == 3 and codes.count("TOO_MANY_ORDERS") == 5
         assert await w.db.orders.count_documents({}) == 3

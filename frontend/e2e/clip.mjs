@@ -39,15 +39,17 @@ await cdp.send('Page.startScreencast', {
 });
 await me.getByRole('button', { name: 'Add Masala Dosa' }).last().click();
 await me.waitForTimeout(1300);
-await me.getByRole('link', { name: /Pick a time/ }).click();
+await me.getByRole('link', { name: /See plate/ }).click();
 await me.waitForTimeout(1200);
 await me.getByRole('button', { name: 'Add Filter Coffee' }).click();
-await me.waitForTimeout(900);
-await me.locator('.wheel').scrollIntoViewIfNeeded();
-await me.locator('.wheel-box').evaluate((el) => el.scrollBy({ top: 320, behavior: 'smooth' }));
-await me.waitForTimeout(1300);
-await me.getByRole('button', { name: 'Place order' }).click();
+await me.waitForTimeout(1400);
+await me.getByRole('button', { name: /^Pay ₹/ }).click();
 await me.waitForURL(/orders\/order_/);
+await me.waitForTimeout(1100);
+await me
+  .locator('.pay-sheet')
+  .getByRole('button', { name: /^Pay ₹/ })
+  .click();
 await me.waitForTimeout(1400);
 await crew.goto(`${B}/kitchen`);
 await crew.getByRole('button', { name: 'Start cooking' }).last().click();

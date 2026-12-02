@@ -1,13 +1,15 @@
 # Interval: specification
 
 Order and pay for canteen food from your phone, then pick it up when it's ready, without
-standing in the queue. Built for Amrita Vishwa Vidyapeetham, Coimbatore (students join with
-their `@cb.students.amrita.edu` mail). It started as Campus Bites.
+standing in the queue. For any organisation's canteens: **one copy = one organisation**, and
+its name, time zone, email domains and canteens are settings. The first installation is
+Amrita Vishwa Vidyapeetham, Coimbatore (students join with their `@cb.students.amrita.edu`
+mail). It started as Campus Bites.
 
 ## Roles
 | Role | Can do |
 |---|---|
-| customer (student) | order, pay, track, cancel before cooking (refunded), see own spending |
+| customer (student, employee, visitor) | order, pay, track, cancel before cooking (refunded), see own spending |
 | crew | own canteen: cook, hand over, mark sold out, counter sales, pause orders |
 | manager | crew + own canteen's menu, hours, crew accounts, sales |
 | admin | everything, for every canteen |
@@ -15,7 +17,7 @@ their `@cb.students.amrita.edu` mail). It started as Campus Bites.
 Crew and managers get **404** for anything belonging to another canteen.
 
 ## Rules
-1. **Joining** starts with a link sent to a college address. The roll number is the address's first part: `cb.sc.u4cse23134@…` → `CB.SC.U4CSE23134`.
+1. **Joining** starts with a link sent to an allowed email domain. For a `student` domain the roll number is the address's first part: `cb.sc.u4cse23134@…` → `CB.SC.U4CSE23134`.
 2. **Prices** always come from the database, in whole rupees. An order keeps the price it was placed at.
 3. **No pickup times to book.** Booked slots fail in a real canteen: everyone picks the bell time. An order joins the queue; its *ready by* = now + (cooking still ahead ÷ orders the kitchen cooks at once) + its own slowest dish. Shown before paying and updated live; an order past its time is flagged *running late* to the kitchen and the customer.
 4. **Overload guard:** if the wait would pass the manager's limit (default 25 min), new orders are refused with the current wait, until the queue shrinks. Race-safe: every checkout at a canteen writes one shared document, so two last orders can't both slip in.

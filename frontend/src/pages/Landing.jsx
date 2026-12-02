@@ -1,16 +1,19 @@
 import '../styles/landing.css';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { homeOf, useAuth } from '../lib/auth';
 import { useConfig } from '../lib/config';
+import { calm, useSeen } from '../lib/motion';
 import { opensNext } from '../lib/opening';
-import { flyToPlate, useSeen, useSpin } from '../lib/motion';
 import { clock, useNow } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { Brand } from '../ui/Brand';
 import { Dish } from '../ui/Dish';
-import { Icon, Logo } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import { Token } from '../ui/Token';
-import { Button, Roll } from '../ui/kit';
+import { Button } from '../ui/kit';
+
+// The landing page shows the PRODUCT: every picture on it is the app's own component,
+// fed with example data. Nothing is drawn just for marketing.
 
 export default function Landing() {
   const { user } = useAuth();
@@ -21,231 +24,178 @@ export default function Landing() {
     </Button>
   ) : (
     <Button to="/register" className="big">
-      Join {org_name || 'now'}
+      Start ordering
     </Button>
   );
   return (
     <div className="landing">
-      <Hero start={start} signedIn={!!user} />
+      <header className="top">
+        <Brand to="/welcome" />
+        <nav aria-label="Page">
+          <a href="#how">How it works</a>
+          <a href="#canteens">For canteens</a>
+          {!user && (
+            <Button to="/login" kind="soft">
+              Sign in
+            </Button>
+          )}
+        </nav>
+      </header>
       <main id="main">
-        <TryIt />
-        <Day />
-        <Kitchens />
-        <Canteens />
-        <section className="end">
-          <Logo size={72} />
-          <h2>Next class ends soon.</h2>
+        <Hero start={start} org={org_name} />
+        <How />
+        <ForCanteens />
+        <Trust />
+        <Places org={org_name} />
+        <section className="last">
+          <h2>The queue moves without you in it.</h2>
           {start}
         </section>
       </main>
       <footer className="foot">
-        <span>Interval{org_name && ` at ${org_name}`}</span>
-        <span className="muted">Payments are in test mode: no real money moves yet.</span>
+        <span>Interval</span>
+        <span className="muted">
+          {org_name ? `Running at ${org_name}. ` : ''}Payments are in test mode: no real money moves
+          yet.
+        </span>
       </footer>
     </div>
   );
 }
 
-/** Two classes slide apart. The gap between them is the product. */
-function Hero({ start, signedIn }) {
-  const spin = useSpin();
+function Hero({ start, org }) {
   return (
-    <header className="hero">
-      <div className="hero-nav">
-        <Brand to="/welcome" />
-        {!signedIn && (
-          <Button to="/login" kind="soft">
-            Sign in
-          </Button>
-        )}
-      </div>
-      <div className="stage">
-        <div className="block block-a" aria-hidden="true">
-          <span>9:00 to 10:50</span>
-          <b>Operating Systems</b>
+    <section className="hero">
+      <div className="hero-copy">
+        <h1>Skip the canteen queue.</h1>
+        <p className="lede">
+          Order and pay from your phone, see exactly how long the kitchen will take, and pick up
+          with a code. For college, office and hospital canteens.
+        </p>
+        <div className="row wrap">
+          {start}
+          <a className="btn btn-plain" href="#canteens">
+            I run a canteen
+          </a>
         </div>
-        <div className="gap-panel">
-          <div className="gap-text">
-            <p className="gap-time">10:50 to 11:10</p>
-            <h1>Spend the break eating.</h1>
-            <p>
-              Order and pay before the bell. You see the real queue and an honest ready time, and
-              you collect with a code instead of standing in line.
-            </p>
-            {start}
-          </div>
-          <div className="gap-art" aria-hidden="true">
-            <span ref={spin} className="spin">
-              <Dish name="Masala Dosa" />
-            </span>
-            <Dish name="Filter Coffee" className="side-dish" />
-          </div>
-        </div>
-        <div className="block block-b" aria-hidden="true">
-          <span>11:10 to 12:50</span>
-          <b>Compiler Design</b>
-        </div>
+        {org && <p className="small muted">Live at {org}.</p>}
       </div>
-    </header>
-  );
-}
-
-// ---- the real parts of the app, playable without an account ----
-const DISHES = [
-  ['Idli', 20],
-  ['Veg Biryani', 70],
-  ['Mango Lassi', 50],
-];
-
-function TryIt() {
-  const [ref, seen] = useSeen();
-  return (
-    <section ref={ref} className={`try ${seen ? 'seen' : ''}`} id="try">
-      <h2 className="big-title">Three taps. Try them.</h2>
-      <div className="try-grid">
-        <TapDemo />
-        <QueueDemo />
-        <TicketDemo />
-      </div>
+      <Showcase />
     </section>
   );
 }
 
-function TapDemo() {
-  const [n, setN] = useState(0);
-  const [sum, setSum] = useState(0);
-  return (
-    <article className="demo clay">
-      <h3>Pick your food</h3>
-      <ul className="demo-dishes">
-        {DISHES.map(([name, price]) => (
-          <li key={name} className="tile">
-            <Dish name={name} />
-            <b>{name}</b>
-            <button
-              type="button"
-              className="add"
-              aria-label={`Add ${name}`}
-              onClick={(e) => {
-                setN(n + 1);
-                setSum(sum + price);
-                flyToPlate(e.currentTarget.closest('.tile').querySelector('.dish'));
-              }}
-            >
-              <Icon name="plus" size={20} />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="demo-plate">
-        <span data-plate className="platebar-plate">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="22" fill="#c3ccc6" />
-            <circle cx="24" cy="24" r="20" fill="#eef2ef" />
-            <circle cx="24" cy="24" r="14" fill="#d6ded9" />
-          </svg>
-          <b>
-            <Roll value={n} />
-          </b>
-        </span>
-        <span>
-          <Roll value={sum} format={(v) => `₹${v}`} />
-        </span>
-      </p>
-    </article>
-  );
-}
+const minutes = (n) => new Date(Date.now() + n * 60_000).toISOString();
 
-/** The kitchen's real arithmetic, small enough to play with. */
-function QueueDemo() {
-  const [ahead, setAhead] = useState(6);
-  const lanes = 3;
-  const wait = Math.ceil((ahead * 5) / lanes);
-  const at = new Date(Date.now() + (wait + 6) * 60_000);
+/** One order, start to finish, on a loop: the token turns yellow when it's ready. */
+function Showcase() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (calm()) return setReady(true);
+    let on = false;
+    const t = setInterval(() => setReady((on = !on)), 3800);
+    const first = setTimeout(() => setReady((on = true)), 1400);
+    return () => {
+      clearInterval(t);
+      clearTimeout(first);
+    };
+  }, []);
+  const order = {
+    id: 'example',
+    token: 42,
+    status: ready ? 'READY' : 'PREPARING',
+    ready_by: minutes(6),
+  };
   return (
-    <article className="demo clay">
-      <h3>See the real wait</h3>
-      <p className="demo-queue">
-        <strong className="num">{ahead}</strong> orders ahead, {lanes} cooking at once
-      </p>
-      <input
-        type="range"
-        min="0"
-        max="15"
-        value={ahead}
-        aria-label="Orders ahead"
-        onChange={(e) => setAhead(Number(e.target.value))}
-      />
-      <p>
-        Ready around <b className="num">{clock(at)}</b>
-      </p>
-      <p className="muted small">
-        No booked times that everyone picks at once. When the wait gets too long, the canteen stops
-        taking orders instead of making you late for class.
-      </p>
-    </article>
+    <div className="showcase" aria-label="Example order in the app" role="img">
+      <div className="screen">
+        <p className="screen-strip">
+          <Icon name="clock" size={18} />
+          <span>
+            <b>{ready ? 'Ready. Show your code' : 'Cooking. About 6 min'}</b>
+            <small>2 orders ahead of yours</small>
+          </span>
+        </p>
+        <Token order={order} canteen="Main Canteen" flip={false} />
+        <ul className="screen-lines">
+          <li>
+            <Dish name="Masala Dosa" />
+            <span>Masala Dosa</span>
+            <b className="num">₹45</b>
+          </li>
+          <li>
+            <Dish name="Filter Coffee" />
+            <span>Filter Coffee</span>
+            <b className="num">₹15</b>
+          </li>
+          <li className="screen-paid">
+            <span>Paid in the app</span>
+            <b className="num">₹55</b>
+          </li>
+        </ul>
+      </div>
+      <div className="slip" aria-hidden="true">
+        <strong className="num">42</strong>
+        <span>
+          <b>1</b> Masala Dosa
+          <br />
+          <b>1</b> Filter Coffee
+        </span>
+        <i className={ready ? 'done' : ''}>{ready ? 'Ready' : 'Cooking'}</i>
+      </div>
+    </div>
   );
 }
 
 const STEPS = [
-  ['PLACED', 'Let the kitchen start'],
-  ['PREPARING', 'Mark it ready'],
-  ['READY', 'Collect it'],
-  ['COLLECTED', 'Order another'],
-];
-
-function TicketDemo() {
-  const [step, setStep] = useState(0);
-  const [slot] = useState(() => new Date(Date.now() + 1_200_000).toISOString());
-  const order = {
-    id: 'demo',
-    token: 42,
-    status: STEPS[step][0],
-    ready_by: slot,
-    ...(step === 2 && { pickup_code: '481920' }),
-  };
-  return (
-    <article className="demo clay">
-      <h3>Show the code, take the food</h3>
-      <div className="token-wrap">
-        <Token order={order} canteen="Example canteen" />
-        {step === 3 && (
-          <span className="stamp slam" aria-hidden="true">
-            Eaten
-          </span>
-        )}
+  {
+    title: 'Order and pay',
+    text: 'Pick from the live menu and pay in the app. What you see is what the canteen has: sold-out dishes disappear on their own.',
+    art: (
+      <div className="mini mini-pay">
+        <span className="num">₹55</span>
+        <i className="btn btn-main">Pay ₹55</i>
       </div>
-      <Button kind="soft" onClick={() => setStep((step + 1) % 4)}>
-        {STEPS[step][1]}
-      </Button>
-      <p className="muted small">The code is on the back, so nobody reads it over your shoulder.</p>
-    </article>
-  );
-}
-
-// ---- a day that flies towards you as you scroll ----
-const DAY = [
-  ['9:00', 'Operating Systems'],
-  ['10:50', 'Dosa and coffee', 'Ordered in class time. Ready when you walk out.'],
-  ['11:10', 'Compiler Design'],
-  ['12:50', 'Full meals', 'You see the queue before you pay, so lunch is not a gamble.'],
-  ['1:40', 'Networks lab'],
-  ['3:20', 'Last plates', 'What is left goes cheaper, instead of in the bin.'],
+    ),
+  },
+  {
+    title: 'Know the real wait',
+    text: 'No booked time slots that everyone picks at once. You see the orders ahead of you and an honest ready time, updated as the kitchen works.',
+    art: (
+      <div className="mini mini-queue">
+        <span>
+          <b className="num">3</b> ahead
+        </span>
+        <span>
+          ready around <b className="num">11:04</b>
+        </span>
+      </div>
+    ),
+  },
+  {
+    title: 'Show the code',
+    text: 'Your phone buzzes when it is ready. Read six digits at the counter and take your food. Nobody else can see your code.',
+    art: (
+      <div className="mini mini-code num" aria-label="An example code">
+        {'481920'.split('').map((d, i) => (
+          <span key={i}>{d}</span>
+        ))}
+      </div>
+    ),
+  },
 ];
 
-function Day() {
+function How() {
+  const [ref, seen] = useSeen();
   return (
-    <section className="day">
-      <h2 className="big-title">Classes stay. Queues go.</h2>
+    <section id="how" ref={ref} className={`how ${seen ? 'seen' : ''}`}>
+      <h2 className="title">Three steps, no line.</h2>
       <ol>
-        {DAY.map(([time, name, why]) => (
-          <li key={time} className={why ? 'is-gap' : ''}>
-            <time>{time}</time>
-            <span>
-              <b>{name}</b>
-              {why && <small>{why}</small>}
-            </span>
-            {why && <Dish name={name} />}
+        {STEPS.map((s, i) => (
+          <li key={s.title} style={{ '--i': i }}>
+            {s.art}
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
           </li>
         ))}
       </ol>
@@ -253,52 +203,92 @@ function Day() {
   );
 }
 
-function Kitchens() {
+const TICKETS = [
+  [17, 'late', ['2 Idli', '1 Filter Coffee'], 'Late by 2 min'],
+  [18, '', ['1 Masala Dosa'], 'Due 11:02'],
+  [19, '', ['1 Poori Bhaji', '2 Tea'], 'Due 11:05'],
+];
+
+function ForCanteens() {
   return (
-    <section className="both">
-      <h2 className="big-title">Good for the student. Good for the canteen.</h2>
-      <div className="both-grid">
-        <article className="clay wide-cell">
-          <Dish name="Full Meals" />
-          <div>
-            <h3>Paid means cooked</h3>
+    <section id="canteens" className="kitchen-side">
+      <div className="kitchen-copy">
+        <h2 className="title">Built for the people behind the counter too.</h2>
+        <ul className="kfacts">
+          <li>
+            <b>Only paid orders reach the kitchen.</b> Nothing is cooked for someone who never
+            comes.
+          </li>
+          <li>
+            <b>A limit you set.</b> When the wait passes it, new orders stop until the queue
+            shrinks. The rush can't bury you.
+          </li>
+          <li>
+            <b>Refunds without arguments.</b> Cancel before cooking and the money goes back by
+            itself, exactly once.
+          </li>
+          <li>
+            <b>Less waste.</b> Tomorrow's stock from four weeks of real sales, and cheaper last
+            plates near closing.
+          </li>
+        </ul>
+      </div>
+      <div className="board" aria-hidden="true">
+        {TICKETS.map(([n, heat, lines, when]) => (
+          <div key={n} className={`board-ticket ${heat}`}>
+            <header>
+              <strong className="num">{n}</strong>
+              <small>{when}</small>
+            </header>
             <p>
-              The kitchen only sees paid orders, so nothing is cooked for someone who never comes.
-              Cancel before cooking starts and every rupee comes back by itself.
+              {lines.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
             </p>
+            <i className="btn btn-main">Start cooking</i>
           </div>
-        </article>
-        <article className="clay">
-          <h3>Savings that are real</h3>
-          <p>Combos and last plates come off by themselves, worked out by the server.</p>
-        </article>
-        <article className="clay">
-          <h3>Less waste</h3>
-          <p>Tomorrow's stock is worked out from the last four weeks of real sales.</p>
-        </article>
-        <article className="clay">
-          <h3>No double-selling</h3>
-          <p>Two people can never buy the last dosa, even in the same second.</p>
-        </article>
-        <article className="clay">
-          <h3>Your food, your code</h3>
-          <p>Six digits, five tries, and the kitchen can't see your code.</p>
-        </article>
+        ))}
       </div>
     </section>
   );
 }
 
-function Canteens() {
+function Trust() {
+  return (
+    <section className="trust">
+      <h2 className="title">Fair to both sides, in writing.</h2>
+      <dl>
+        <div>
+          <dt>Cancel before cooking</dt>
+          <dd>Full refund, automatically.</dd>
+        </div>
+        <div>
+          <dt>The canteen cancels</dt>
+          <dd>Full refund, with their reason.</dd>
+        </div>
+        <div>
+          <dt>Not collected in 30 minutes</dt>
+          <dd>No refund. You are told before you pay.</dd>
+        </div>
+        <div>
+          <dt>Your diet and budget</dt>
+          <dd>Seen only by you. Staff never see them.</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function Places({ org }) {
   const { data } = useLoad('/canteens');
   const now = useNow(60_000);
   if (!data?.canteens.length) return null;
   return (
     <section className="places">
-      <h2 className="big-title">Where you can order</h2>
+      <h2 className="title">{org ? `Canteens at ${org}` : 'Canteens'}</h2>
       <ul>
         {data.canteens.map((c) => (
-          <li key={c.id} className="clay">
+          <li key={c.id}>
             <i className={`lamp ${c.open_now ? 'on' : ''}`} />
             <b>{c.name}</b>
             <span className="muted">{c.description}</span>

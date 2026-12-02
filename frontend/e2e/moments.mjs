@@ -31,11 +31,14 @@ for (const d of ['Masala Dosa', 'Filter Coffee'])
     .click();
 await snap(me, 900, 'menu');
 await me.goto(`${B}/plate`);
-await me.locator('.wheel-box').evaluate((el) => el.scrollBy({ top: 190 }));
 await snap(me, 1500, 'plate');
-await me.getByRole('button', { name: 'Place order' }).click();
+await me.getByRole('button', { name: /^Pay ₹/ }).click();
 await me.waitForURL(/orders\/order_/);
-await snap(me, 260, 'printing');
+await snap(me, 900, 'pay');
+await me
+  .locator('.pay-sheet')
+  .getByRole('button', { name: /^Pay ₹/ })
+  .click();
 await snap(me, 1500, 'placed');
 const crew = await open('crew.sopanam@demo.example.com', {
   viewport: { width: 1180, height: 820 },

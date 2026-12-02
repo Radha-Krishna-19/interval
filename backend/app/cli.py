@@ -124,6 +124,11 @@ async def main() -> None:
     report.add_argument("name", choices=sorted(ops_reports.REPORTS))
     report.add_argument("--days", type=int, default=30)
     args = parser.parse_args()
+    if args.command == "incident":  # needs no database, so it runs before connecting
+        payload = json.loads(args.alerts_json.read_text())
+        made = incident.triage(incident.parse_alerts(payload))
+        print(incident.render(made) if made else "Nothing is firing.")
+        return
     settings = Settings()
     client = connect(settings.mongo_url)
     db = client[settings.db_name]
@@ -140,10 +145,6 @@ async def main() -> None:
         elif args.command == "restore":
             done = await restore(client[args.into], args.file)
             print(f"restored into {args.into}: {done}")
-        elif args.command == "incident":
-            payload = json.loads(args.alerts_json.read_text())
-            made = incident.triage(incident.parse_alerts(payload))
-            print(incident.render(made) if made else "Nothing is firing.")
         elif args.command == "ops-sync":
             engine = create_engine(settings.ops_database_url)
             create_tables(engine)

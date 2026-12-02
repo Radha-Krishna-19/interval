@@ -114,8 +114,12 @@ class TestCheckout:
     async def test_running_late_is_shown(self, w):
         c, item = await w.as_(), await w.item(prep_minutes=6)
         order = await w.order(c, item)
+        # no history yet: 6 min promised as a 5-8 min range; late only after the range ends
+        assert (order["ready_low"][11:16], order["ready_high"][11:16]) == ("03:35", "03:38")
         assert order["late"] is False
         w.after(minutes=7)
+        assert (await c.get(f"/orders/{order['id']}")).json()["order"]["late"] is False
+        w.after(minutes=1, seconds=1)
         assert (await c.get(f"/orders/{order['id']}")).json()["order"]["late"] is True
 
     async def test_paused_canteen(self, w):

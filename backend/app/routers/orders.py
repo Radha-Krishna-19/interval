@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Response
 
 from .. import schemas as s
 from ..deps import AnyActor, CtxDep, CustomerActor, KeyDep, KitchenActor, ManagerActor
-from ..services import checkout, orders, payments
+from ..services import checkout, orders, payments, queue
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -45,7 +45,10 @@ async def board(canteen_id: s.Slug, ctx: CtxDep, actor: KitchenActor):
 
 @router.get("/{order_id}")
 async def one(order_id: s.Id, ctx: CtxDep, actor: AnyActor):
-    return {"order": orders.view(ctx, await orders.find(ctx, actor, order_id), actor)}
+    order = await orders.find(ctx, actor, order_id)
+    body = orders.view(ctx, order, actor)
+    body["running_late_by"] = await queue.running_late_by(ctx, order)
+    return {"order": body}
 
 
 @router.post("/{order_id}/advance")

@@ -12,7 +12,7 @@ from itertools import combinations
 from ..core import counters
 from ..core.context import Ctx
 from ..core.roles import Actor, Role, ensure_canteen
-from . import catalog, deals
+from . import catalog, deals, queue
 from .clock import midnight
 from .statuses import COLLECTED
 
@@ -183,6 +183,7 @@ async def for_manager(ctx: Ctx, actor: Actor, canteen_id: str | None) -> dict:
             }
         )
     return {
+        "estimate": await queue.accuracy(ctx, canteen_id),
         "combo_ideas": ideas[:6],
         "forecast": await forecast(ctx, menu),
         "last_plates": await leftovers(ctx, canteen_id, menu),

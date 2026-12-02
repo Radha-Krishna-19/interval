@@ -48,7 +48,11 @@ def view(ctx: Ctx, order: dict, actor: Actor) -> dict:
         "saved": order.get("saved", 0),
         "created_at": order["created_at"],
         # Promised time passed and it's still in the kitchen: shown to staff AND customer.
-        "late": order["status"] in (PLACED, PREPARING) and ctx.now() > order["ready_by"],
+        "ready_low": order.get("ready_low", order["ready_by"]),
+        "ready_high": order.get("ready_high", order["ready_by"]),
+        # Past the END of the promised range and still in the kitchen: shown to both sides.
+        "late": order["status"] in (PLACED, PREPARING)
+        and ctx.now() > order.get("ready_high", order["ready_by"]),
         "history": [
             {"status": h["status"], "at": h["at"], "reason": h.get("reason")}
             for h in order["history"]

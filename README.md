@@ -16,7 +16,7 @@ A 20-minute break (or a 30-minute lunch shift), one canteen, three hundred peopl
 
 | What failed | What Interval does instead |
 |---|---|
-| Everyone books the same pickup slot | No slots. Orders join a first-come queue and get an honest *ready by* worked out from the cooking still ahead and how many orders the kitchen cooks at once |
+| Everyone books the same pickup slot | No slots. Orders join a first-come queue and get an honest **range** ("ready in 8–12 min") from the cooking still ahead, how many orders the kitchen cooks at once, and **how long each dish really took lately**. The range width comes from how wrong past promises were, the ticket warns early if the kitchen falls behind, and managers see how often food was ready inside its range |
 | The kitchen drowns at the bell | **Overload guard:** past the manager's wait limit (default 25 min), new orders are refused with the current wait, so nobody pays for food they can't eat in their break |
 | Food cooked for people who never come | **Pay in the app first.** The kitchen only sees paid orders. Not collected 30 min after ready: no refund, and students are told before paying |
 | Queues at the counter to pay | Paid already. The crew only checks a 6-digit code |
@@ -29,8 +29,8 @@ A 20-minute break (or a 30-minute lunch shift), one canteen, three hundred peopl
 | The last dosa is sold once, and the kitchen limit is never passed, under simultaneous requests | tests against a real MongoDB replica set |
 | A browser can't fake "paid": only a valid gateway signature (or a signed webhook) moves an order | `tests/test_payments.py` |
 | A refund is sent exactly once, even with double taps, retries and a gateway that fails | claim + lease, tested with a failing fake gateway |
-| 310 server tests, 26 website tests, 10 full browser journeys | `pytest`, `vitest`, Playwright, all in CI |
-| 40 protections are broken on purpose, one at a time, and a test must fail for each | `backend/scripts/mutate.py` |
+| 320 server tests, 26 website tests, 10 full browser journeys | `pytest`, `vitest`, Playwright, all in CI |
+| 43 protections are broken on purpose, one at a time, and a test must fail for each | `backend/scripts/mutate.py` |
 | No WCAG violations found by axe on the student, kitchen, manager and public screens it visits, light and dark | `frontend/e2e/story.spec.js` |
 | A reply lost on the network never orders twice | a browser test drops the reply on purpose |
 
@@ -129,7 +129,7 @@ frontend/src/pages     one file per screen
 - Test mode only. Real money needs the canteen's own Razorpay account (business KYC).
 - One server process: rate limits and live connections live in its memory.
 - Notifications need the app to be open in a tab.
-- The ready time is an estimate from each dish's preparation time; a manager who sets those carelessly gets careless estimates.
+- The ready range learns only from crew taps (start cooking, ready). A crew that taps late teaches it late times; taps over 2 hours are ignored.
 - Pairings and forecasts need a few weeks of real orders; they say so instead of guessing.
 
 ## Credits

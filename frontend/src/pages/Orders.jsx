@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { STATUS, isActive, rupees } from '../lib/format';
 import { useLive } from '../lib/live';
 import { orderAgain } from '../lib/plate';
-import { dateText, minutesUntil, span, useNow } from '../lib/time';
+import { clock, dateText, minutesUntil, useNow } from '../lib/time';
 import { useLoad } from '../lib/useLoad';
 import { Dish } from '../ui/Dish';
 import { Token } from '../ui/Token';
@@ -67,8 +67,8 @@ function List({ orders }) {
                     ? 'Not paid yet. Tap to pay'
                     : o.late
                       ? `${STATUS[o.status]}, running late`
-                      : minutesUntil(o.ready_by, now) > 0
-                        ? `${STATUS[o.status]}, about ${span(minutesUntil(o.ready_by, now))}`
+                      : minutesUntil(o.ready_high, now) > 0
+                        ? `${STATUS[o.status]}, ready by ${clock(o.ready_high)}`
                         : STATUS[o.status]
               }
             />

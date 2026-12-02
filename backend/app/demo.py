@@ -57,7 +57,17 @@ async def history(db, settings, days: int = 35, per_day: int = 24) -> None:
                 for i in picked
             ]
             mine = back <= 6 and n == 0
-            steps = ("PLACED", "PREPARING", "READY", "COLLECTED")
+            key = max(picked, key=lambda i: i["prep_minutes"])
+            # Real kitchens are slower and messier than the menu says: that is what the
+            # estimate has to learn. Cooked in 90-160% of the typed time; promised a bit early.
+            took = key["prep_minutes"] * roll.uniform(0.9, 1.6)
+            promised = at - timedelta(minutes=roll.uniform(-2, 4))
+            when = {
+                "PLACED": at - timedelta(minutes=took + roll.uniform(1, 6)),
+                "PREPARING": at - timedelta(minutes=took),
+                "READY": at,
+                "COLLECTED": at + timedelta(minutes=roll.uniform(1, 8)),
+            }
             orders.append(
                 {
                     "_id": f"order_{uuid4().hex}",
@@ -70,11 +80,14 @@ async def history(db, settings, days: int = 35, per_day: int = 24) -> None:
                     "stock_date": day.isoformat(),
                     "total": sum(x["price"] for x in lines),
                     "saved": 0,
-                    "cook_minutes": max(i["prep_minutes"] for i in picked),
-                    "ready_by": at,
+                    "cook_minutes": key["prep_minutes"],
+                    "key_item": key["_id"],
+                    "ready_by": promised,
+                    "ready_low": promised - timedelta(minutes=1),
+                    "ready_high": promised + timedelta(minutes=3),
                     "note": "",
                     "status": "COLLECTED",
-                    "history": [{"status": s, "by": "demo", "at": at} for s in steps],
+                    "history": [{"status": s, "by": "demo", "at": t} for s, t in when.items()],
                     "paid": True,
                     "refund": None,
                     "payment_id": None,
@@ -83,7 +96,7 @@ async def history(db, settings, days: int = 35, per_day: int = 24) -> None:
                     "ready_at": at,
                     "idempotency_key": uuid4().hex,
                     "fingerprint": "demo",
-                    "created_at": at - timedelta(minutes=25),
+                    "created_at": when["PLACED"],
                 }
             )
             for i in picked:

@@ -61,6 +61,14 @@ BREAKS = [
     ("services/orders.py", 'unpaid = {"status": PAYING,', 'unpaid = {"status": "x",', "payments"),
     ("services/statuses.py", "KITCHEN = [PLACED,", "KITCHEN = [PAYING, PLACED,", "payments"),
     ("routers/payments.py", "if not gateway.webhook_ok(", "if False and (", "payments"),
+    ("services/queue.py", "if len(v) >= MIN_SAMPLES", "if v", "estimates"),
+    ("services/queue.py", "if 0 < took < 120:", "if 0 < took:", "estimates"),
+    (
+        "services/queue.py",
+        'low, high = mid + math.floor(learnt["early"]), mid + math.ceil(learnt["late"])',
+        "low, high = mid, mid + 3",
+        "estimates",
+    ),
     (
         "services/orders.py",
         'if any(r["item_id"] not in bought for r in ratings):',

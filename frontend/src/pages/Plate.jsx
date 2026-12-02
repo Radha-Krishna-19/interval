@@ -213,11 +213,13 @@ function ReadyIn({ quote, busy }) {
       </span>
     );
   if (!quote) return null;
-  const at = new Date(Date.now() + quote.ready_in * 60_000);
+  const at = (m) => clock(new Date(Date.now() + m * 60_000));
   return (
     <span className="tag" title={`${quote.ahead} orders ahead of you`}>
-      <Icon name="clock" size={16} /> Ready around {clock(at)}
-      <span className="muted">· {span(quote.ready_in)}</span>
+      <Icon name="clock" size={16} /> Ready in {quote.ready_low_in}–{quote.ready_high_in} min
+      <span className="muted">
+        · {at(quote.ready_low_in)}–{at(quote.ready_high_in)}
+      </span>
     </span>
   );
 }

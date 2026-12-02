@@ -31,6 +31,21 @@ export default function Growth() {
       <Loaded load={load}>
         {(d) => (
           <div className="dash">
+            <section className="clay pad wide-card estimate-card">
+              <h2>Ready-time promises, last 7 days</h2>
+              {d.estimate.orders ? (
+                <p>
+                  <strong className="figure num">{Math.round(d.estimate.share * 100)}%</strong> of{' '}
+                  {d.estimate.orders} orders were ready inside the time range students were shown.
+                </p>
+              ) : (
+                <p className="muted">Nothing cooked yet this week.</p>
+              )}
+              <p className="small muted">
+                The range learns from how long each dish really took (start cooking to ready), so it
+                improves as the crew taps those buttons on time.
+              </p>
+            </section>
             <section className="clay pad wide-card">
               <h2>Ordered together</h2>
               <p className="muted">

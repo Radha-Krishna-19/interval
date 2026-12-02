@@ -135,6 +135,7 @@ async def settle(ctx: Ctx, p: dict, gpid: str) -> dict:
                 if x["status"] != PAYING
             ]
             wait = queue.wait_minutes(ahead, canteen["kitchen_lanes"], now)
+            learnt = await queue.learned(ctx, o["canteen_id"])
             step = {"status": PLACED, "by": o["customer_id"], "at": now, "reason": "paid"}
             done = await ctx.db.orders.find_one_and_update(
                 {"_id": o["_id"], "status": PAYING},
@@ -142,7 +143,7 @@ async def settle(ctx: Ctx, p: dict, gpid: str) -> dict:
                     "$set": {
                         "status": PLACED,
                         "paid": True,
-                        "ready_by": queue.ready_by(now, wait, o["cook_minutes"]),
+                        **queue.plan(now, wait, o["cook_minutes"], learnt),
                     },
                     "$push": {"history": step},
                 },

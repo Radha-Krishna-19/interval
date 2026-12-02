@@ -65,11 +65,15 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
         }
         for i, qty in wanted.items()
     ]
+    learnt = await queue.learned(ctx, c["_id"])
+    cook, key_item = queue.dish_minutes([found[i] for i in wanted], learnt)
     combos = best_combos(lines, await deals.for_canteen(ctx, c["_id"], session))
     total = sum(x["price"] * x["qty"] for x in lines) - sum(x["saving"] for x in combos)
     return {
         "canteen": c,
-        "cook_minutes": queue.cook_minutes([found[i]["prep_minutes"] for i in wanted]),
+        "cook_minutes": cook,
+        "key_item": key_item,  # the dish that decides the time: what the kitchen learns from
+        "learnt": learnt,
         "lines": lines,
         "combos": combos,
         "total": total,
@@ -95,6 +99,8 @@ async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
         if short:
             raise _unavailable("Some dishes just sold out", short)
         kitchen = await queue.status(ctx, p["canteen"])
+        mid = kitchen["wait_minutes"] + p["cook_minutes"]
+        low, high = queue.window(mid, p["learnt"])
         out.append(
             {
                 "canteen_id": p["canteen"]["_id"],
@@ -102,7 +108,9 @@ async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
                 "combos": p["combos"],
                 "total": p["total"],
                 "saved": p["saved"],
-                "ready_in": kitchen["wait_minutes"] + p["cook_minutes"],
+                "ready_in": mid,
+                "ready_low_in": low,
+                "ready_high_in": high,
                 "ahead": kitchen["ahead"],
             }
         )
@@ -223,7 +231,8 @@ async def checkout(
             "total": p["total"],
             "saved": p["saved"],
             "cook_minutes": p["cook_minutes"],
-            "ready_by": queue.ready_by(now, wait, p["cook_minutes"]),
+            "key_item": p["key_item"],
+            **queue.plan(now, wait, p["cook_minutes"], p["learnt"]),
             "note": part["note"],
             "status": PAYING,
             "history": [{"status": PAYING, "by": actor.id, "at": now}],

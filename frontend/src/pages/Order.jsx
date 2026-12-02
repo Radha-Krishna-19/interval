@@ -30,12 +30,13 @@ function headline(order, now) {
     case 'PAYING':
       return 'Pay to send it to the kitchen';
     case 'PLACED':
-      return order.late
-        ? 'Running a little late. Nearly there'
-        : `In the queue. Ready around ${clock(order.ready_by)}`;
-    case 'PREPARING':
-      if (order.late) return 'Running a little late. Nearly there';
-      return min > 1 ? `Cooking. Ready in about ${span(min)}` : 'Almost ready';
+    case 'PREPARING': {
+      const behind = order.running_late_by;
+      if (order.late || behind) return `Running about ${span(Math.max(2, behind))} late`;
+      if (order.status === 'PREPARING' && min <= 1) return 'Almost ready';
+      const what = order.status === 'PLACED' ? 'In the queue' : 'Cooking';
+      return `${what}. Ready ${clock(order.ready_low)} to ${clock(order.ready_high)}`;
+    }
     case 'READY':
       return 'Come and get it';
     case 'COLLECTED':

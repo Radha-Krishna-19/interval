@@ -32,7 +32,6 @@ def main() -> None:
         "EMAIL_DOMAINS": "demo.example.com=student",
         "WEB_ORIGINS": f"http://localhost:{PORT}",
         "WEB_DIR": str(ROOT.parent / "frontend" / "dist"),
-        "AI_BASE_URL": "",
     }
     from app.cli import seed  # after the environment is set
     from app.core.config import Settings
@@ -44,7 +43,7 @@ def main() -> None:
         client = connect(url)
         await seed(client[settings.db_name], settings)
         hours = [{"day": d, "open": "00:00", "close": "23:59"} for d in range(7)]
-        change = {"hours": hours, "lead_minutes": 0, "slot_minutes": 5}
+        change = {"hours": hours}
         await client[settings.db_name].canteens.update_many({}, {"$set": change})
         await client.close()
 

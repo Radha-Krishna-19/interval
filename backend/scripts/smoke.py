@@ -42,7 +42,7 @@ async def run(base: str) -> None:
     crew = await login("crew.sopanam@demo.example.com")
     admin = await login("admin@demo.example.com")
     all_day = [{"day": d, "open": "00:00", "close": "23:59"} for d in range(7)]
-    change = {"hours": all_day, "lead_minutes": 0}
+    change = {"hours": all_day}
     (await admin.patch("/canteens/sopanam", json=change)).raise_for_status()
 
     heard = []
@@ -54,12 +54,10 @@ async def run(base: str) -> None:
     )
 
     dish = (await student.get("/canteens/sopanam/menu")).json()["items"][0]
-    slots = (await student.get("/canteens/sopanam/slots")).json()["slots"]
-    if not slots:
-        sys.exit("No slots left today (too close to midnight).")
+    kitchen = (await student.get("/canteens/sopanam/kitchen")).json()
+    print("kitchen queue:", kitchen)
     part = {
         "canteen_id": "sopanam",
-        "slot_start": slots[0]["start"],
         "items": [{"item_id": dish["id"], "qty": 2}],
     }
     key = {"idempotency-key": uuid.uuid4().hex}

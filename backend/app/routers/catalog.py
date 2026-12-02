@@ -42,9 +42,9 @@ async def pause(canteen_id: s.Slug, body: s.PauseIn, ctx: CtxDep, actor: Kitchen
     return {"canteen": await catalog.update_canteen(ctx, actor, canteen_id, change)}
 
 
-@router.get("/canteens/{canteen_id}/slots")
-async def slots(canteen_id: s.Slug, ctx: CtxDep):
-    return await catalog.slots(ctx, canteen_id)
+@router.get("/canteens/{canteen_id}/kitchen")
+async def kitchen(canteen_id: s.Slug, ctx: CtxDep):
+    return await catalog.kitchen(ctx, canteen_id)
 
 
 @router.get("/canteens/{canteen_id}/now")

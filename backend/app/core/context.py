@@ -23,4 +23,3 @@ class Ctx:
     limiter: RateLimiter = field(default_factory=RateLimiter)
     realtime: Any = None
     cache: dict = field(default_factory=dict)
-    ai_transport: Any = None  # tests put a fake model here

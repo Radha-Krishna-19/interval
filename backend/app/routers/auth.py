@@ -84,11 +84,6 @@ async def me(ctx: CtxDep, actor: AnyActor):
     return {"user": accounts.public(await ctx.db.users.find_one({"_id": actor.id}))}
 
 
-@router.put("/me/breaks")
-async def breaks(body: s.BreaksIn, ctx: CtxDep, actor: CustomerActor):
-    return {"user": await accounts.set_breaks(ctx, actor, body.model_dump()["breaks"])}
-
-
 @router.put("/me/profile")
 async def profile(body: s.ProfileIn, ctx: CtxDep, actor: CustomerActor):
     return {"user": await accounts.set_profile(ctx, actor, body.model_dump())}

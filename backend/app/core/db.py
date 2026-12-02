@@ -20,9 +20,9 @@ async def ensure_indexes(db) -> None:
     await db.menu_items.create_index([("canteen_id", ASCENDING), ("archived", ASCENDING)])
     await db.orders.create_index([("customer_id", ASCENDING), ("created_at", DESCENDING)])
     await db.orders.create_index(
-        [("canteen_id", ASCENDING), ("status", ASCENDING), ("slot_start", ASCENDING)]
+        [("canteen_id", ASCENDING), ("status", ASCENDING), ("created_at", ASCENDING)]
     )
-    await db.orders.create_index([("status", ASCENDING), ("slot_start", ASCENDING)])
+    await db.orders.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
     # One order per customer + key + canteen: the last line of defence against doubles.
     await db.orders.create_index(
         [("customer_id", ASCENDING), ("idempotency_key", ASCENDING), ("canteen_id", ASCENDING)],

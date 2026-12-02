@@ -30,12 +30,11 @@ def public(user: dict) -> dict:
         "id": user["_id"],
         **{k: user.get(k) for k in keys},
         "no_shows": user.get("no_shows", 0),
-        "breaks": user.get("breaks", []),
         "profile": user.get("profile"),
     }
 
 
-PRIVATE = {"breaks", "profile"}  # only the person themself sees these
+PRIVATE = {"profile"}  # only the person themself sees these
 
 
 # ---- email links ----
@@ -169,24 +168,7 @@ async def change_password(ctx: Ctx, actor: Actor, current: str, new: str) -> Non
     await sessions.end_all(ctx, actor.id, "password-changed", keep=actor.session_id)
 
 
-async def set_breaks(ctx: Ctx, actor: Actor, breaks: list[dict]) -> dict:
-    """Free gaps between classes. The app uses them to suggest a pickup time."""
-    plain = [
-        {"day": b["day"], "start": f"{b['start']:%H:%M}", "end": f"{b['end']:%H:%M}"}
-        for b in breaks
-    ]
-    user = await ctx.db.users.find_one_and_update(
-        {"_id": actor.id, "active": True},
-        {"$set": {"breaks": plain}},
-        return_document=ReturnDocument.AFTER,
-    )
-    if not user:  # deleted while this was running
-        raise sessions.unauthenticated()
-    return public(user)
-
-
 async def set_profile(ctx: Ctx, actor: Actor, profile: dict) -> dict:
-    profile["avoid"] = sorted({str(a) for a in profile["avoid"]})
     user = await ctx.db.users.find_one_and_update(
         {"_id": actor.id, "active": True},
         {"$set": {"profile": profile}},
@@ -214,7 +196,6 @@ async def delete_me(ctx: Ctx, actor: Actor, password: str) -> None:
                     "active": False,
                     "password_hash": None,
                     "group": None,
-                    "breaks": [],
                     "profile": None,
                 },
                 "$unset": {"email": "", "roll_number": ""},

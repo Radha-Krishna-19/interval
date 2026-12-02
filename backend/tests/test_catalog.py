@@ -1,6 +1,7 @@
 import pytest
 
 from .conftest import code
+from .test_orders import ready
 
 DISH = {"name": "Idli", "category": "Breakfast", "price": 20, "food_type": "veg"}
 HOURS = {"day": 1, "open": "09:30", "close": "10:30"}
@@ -27,9 +28,9 @@ class TestCanteens:
 
     async def test_manager_changes_own_canteen_only(self, w):
         m = await w.as_("manager", "north")
-        ok = await m.patch("/canteens/north", json={"slot_capacity": 5})
-        assert ok.json()["canteen"]["slot_capacity"] == 5
-        assert code(await m.patch("/canteens/south", json={"slot_capacity": 5})) == "NOT_FOUND"
+        ok = await m.patch("/canteens/north", json={"kitchen_lanes": 5})
+        assert ok.json()["canteen"]["kitchen_lanes"] == 5
+        assert code(await m.patch("/canteens/south", json={"kitchen_lanes": 5})) == "NOT_FOUND"
         assert code(await m.patch("/canteens/north", json={"active": False})) == "FORBIDDEN"
 
     async def test_patch_leaves_other_fields_alone(self, w):
@@ -45,8 +46,9 @@ class TestCanteens:
             {},
             {"name": None},
             {"hours": None},
-            {"slot_minutes": 7},
-            {"slot_capacity": 0},
+            {"kitchen_lanes": 0},
+            {"max_wait_minutes": 2},
+            {"slot_minutes": 10},
             {"hours": [{"day": 7, "open": "09:00", "close": "10:00"}]},
             {"hours": [{"day": 1, "open": "10:00", "close": "09:00"}]},
             {"hours": [HOURS, {"day": 1, "open": "10:00", "close": "11:00"}]},
@@ -70,44 +72,41 @@ class TestCanteens:
         assert code(await crew.patch("/canteens/north", json={"name": "x"})) == "FORBIDDEN"
 
 
-class TestSlots:
-    async def starts(self, w):
-        body = (await w.client().get("/canteens/north/slots")).json()
-        return [s["start"][11:16] for s in body["slots"]]  # UTC; India is +05:30
+class TestKitchenQueue:
+    """The menu page's "6 orders ahead, about 12 min": from the real queue."""
 
-    async def test_lead_time_and_closing_time(self, w):
-        hours = [{"day": 1, "open": "08:45", "close": "09:35"}]  # it is 09:00
-        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"hours": hours}})
-        # 09:10 is too soon? no: exactly 10 minutes away is allowed. 09:25-09:35 still fits.
-        assert await self.starts(w) == ["03:45", "03:55"]  # 09:15 and 09:25
+    async def kitchen(self, w):
+        return (await w.client().get("/canteens/north/kitchen")).json()
 
-    async def test_exactly_the_lead_time_is_allowed(self, w):
-        hours = [{"day": 1, "open": "09:10", "close": "09:20"}]
-        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"hours": hours}})
-        assert await self.starts(w) == ["03:40"]
-        w.after(seconds=1)
-        assert await self.starts(w) == []
+    async def test_empty_kitchen(self, w):
+        assert await self.kitchen(w) == {
+            "orders_paused": False,
+            "ahead": 0,
+            "wait_minutes": 0,
+            "busy": False,
+        }
 
-    async def test_holiday_and_wrong_day(self, w):
-        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"holidays": ["2026-12-01"]}})
-        assert await self.starts(w) == []
-        hours = [{"day": 2, "open": "08:00", "close": "22:00"}]  # Wednesday only
-        change = {"$set": {"holidays": [], "hours": hours}}
-        await w.db.canteens.update_one({"_id": "north"}, change)
-        assert await self.starts(w) == []
+    async def test_wait_is_the_cooking_ahead_shared_by_the_lanes(self, w):
+        c, dosa = await w.as_(), await w.item(prep_minutes=5)
+        for _ in range(2):
+            await w.order(await w.as_(), dosa)
+        await w.order(c, dosa)
+        # three orders of 5 minutes, three lanes: 5 minutes before a new one starts
+        assert (await self.kitchen(w))["ahead"] == 3
+        assert (await self.kitchen(w))["wait_minutes"] == 5
 
-    async def test_the_day_is_the_local_day_not_utc(self, w):
-        hours = [{"day": 2, "open": "00:30", "close": "00:50"}]  # Wednesday 00:30 India
-        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"hours": hours}})
-        w.after(hours=15, minutes=15)  # Wed 00:15 in India, but still TUESDAY in UTC
-        assert await self.starts(w) == ["19:00", "19:10"]
+    async def test_started_orders_count_only_what_is_left(self, w):
+        crew, dosa = await w.as_("crew", "north"), await w.item(prep_minutes=9)
+        order = await w.order(await w.as_(), dosa)
+        await crew.post(f"/orders/{order['id']}/advance", json={"to": "PREPARING"})
+        w.after(minutes=6)
+        assert (await self.kitchen(w))["wait_minutes"] == 1  # 3 left, shared by 3 lanes
 
-    async def test_remaining_places_shown(self, w):
-        c = await w.as_()
-        await w.order(c, await w.item())
-        body = (await c.get("/canteens/north/slots")).json()
-        slot = next(s for s in body["slots"] if s["start"].startswith("2026-12-01T07:00"))
-        assert slot["left"] == 19
+    async def test_ready_orders_are_out_of_the_kitchen(self, w):
+        dosa, crew = await w.item(prep_minutes=9), await w.as_("crew", "north")
+        order = await w.order(await w.as_(), dosa)
+        await ready(w, crew, order)
+        assert (await self.kitchen(w))["ahead"] == 0
 
 
 class TestMenu:
@@ -146,10 +145,13 @@ class TestMenu:
             {"price": True},
             {"name": "   "},
             {"food_type": "vegan"},
-            {"allergens": ["uranium"]},
+            {"allergens": ["nuts"]},
+            {"prep_minutes": 0},
+            {"prep_minutes": 61},
             {"daily_stock": -1},
             {"canteen_id": "south"},
             {"nutrition": {"calories": 1}},
+            {"note": "x" * 121},
         ],
     )
     async def test_bad_dishes_refused(self, w, change):
@@ -169,22 +171,3 @@ class TestMenu:
         w.after(days=1)
         [dish] = (await w.client().get("/canteens/north/menu")).json()["items"]
         assert dish["stock_left"] == 3
-
-
-class TestAssistant:
-    async def test_only_suggests_dishes_you_can_order(self, w):
-        c = await w.as_()
-        await w.item(name="Pongal", available=False)
-        good = await w.item(name="Curd Rice")
-        r = (await c.post("/assistant/mood", json={"text": "exam stress"})).json()
-        assert [i["item_id"] for i in r["items"]] == [good]
-        assert "not medical advice" in r["note"]
-
-    async def test_week_plan_with_and_without_dishes(self, w):
-        c = await w.as_()
-        r = (await c.post("/assistant/week", json={})).json()
-        assert r["plan"]["monday"] == {}
-        food = {"calories": 300, "protein": 12, "carbs": 40, "fat": 5, "fiber": 4}
-        item = await w.item(nutrition=food)
-        r = (await c.post("/assistant/week", json={"protein_goal": 90})).json()
-        assert r["plan"]["monday"]["breakfast"]["item_id"] == item

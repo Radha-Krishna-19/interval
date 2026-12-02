@@ -1,11 +1,10 @@
 """The one race-safe building block: "take N places, only if that many are left".
 
-Pickup slots, daily stock and token numbers are all counters, one document each:
-    slot:sopanam:2026-12-01T07:00:00+00:00   n = 12
+Daily stock and token numbers are counters, one document each:
     stock:item_ab12:2026-12-01               n = 40
     token:sopanam:2026-12-01                 n = 57
 
-A new day or slot is simply a new counter, so nothing ever needs resetting.
+A new day is simply a new counter, so nothing ever needs resetting.
 """
 
 from datetime import datetime, timedelta
@@ -50,10 +49,6 @@ async def next_number(db, key: str, now: datetime) -> int:
 
 async def read_many(db, keys: list[str]) -> dict[str, int]:
     return {d["_id"]: d["n"] async for d in db.counters.find({"_id": {"$in": keys}})}
-
-
-def slot_key(canteen_id: str, start: datetime) -> str:
-    return f"slot:{canteen_id}:{start.isoformat()}"
 
 
 def stock_key(item_id: str, date: str) -> str:

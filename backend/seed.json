@@ -138,17 +138,10 @@
       "category": "Breakfast",
       "price": 20,
       "food_type": "veg",
-      "allergens": [],
-      "nutrition": {
-        "calories": 58,
-        "protein": 2,
-        "carbs": 12,
-        "fat": 0.5,
-        "fiber": 1
-      },
       "image_url": null,
-      "prep_minutes": 5,
-      "daily_stock": 100
+      "prep_minutes": 3,
+      "daily_stock": 100,
+      "note": ""
     },
     {
       "canteen_id": "sopanam",
@@ -157,17 +150,10 @@
       "category": "Breakfast",
       "price": 45,
       "food_type": "veg",
-      "allergens": [],
-      "nutrition": {
-        "calories": 220,
-        "protein": 6,
-        "carbs": 38,
-        "fat": 5,
-        "fiber": 3
-      },
       "image_url": null,
-      "prep_minutes": 10,
-      "daily_stock": 80
+      "prep_minutes": 6,
+      "daily_stock": 80,
+      "note": ""
     },
     {
       "canteen_id": "sopanam",
@@ -176,19 +162,10 @@
       "category": "Snacks",
       "price": 25,
       "food_type": "veg",
-      "allergens": [
-        "gluten"
-      ],
-      "nutrition": {
-        "calories": 260,
-        "protein": 5,
-        "carbs": 30,
-        "fat": 13,
-        "fiber": 3
-      },
       "image_url": null,
-      "prep_minutes": 8,
-      "daily_stock": 90
+      "prep_minutes": 2,
+      "daily_stock": 90,
+      "note": "Contains gluten"
     },
     {
       "canteen_id": "sopanam",
@@ -197,19 +174,10 @@
       "category": "Breakfast",
       "price": 35,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 280,
-        "protein": 8,
-        "carbs": 42,
-        "fat": 9,
-        "fiber": 3.5
-      },
       "image_url": null,
-      "prep_minutes": 12,
-      "daily_stock": 60
+      "prep_minutes": 3,
+      "daily_stock": 60,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "sopanam",
@@ -218,19 +186,10 @@
       "category": "Beverages",
       "price": 15,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 45,
-        "protein": 2,
-        "carbs": 6,
-        "fat": 2,
-        "fiber": 0
-      },
       "image_url": null,
-      "prep_minutes": 3,
-      "daily_stock": 150
+      "prep_minutes": 2,
+      "daily_stock": 150,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "sopanam",
@@ -239,19 +198,10 @@
       "category": "Breakfast",
       "price": 30,
       "food_type": "veg",
-      "allergens": [
-        "gluten"
-      ],
-      "nutrition": {
-        "calories": 250,
-        "protein": 6,
-        "carbs": 45,
-        "fat": 6,
-        "fiber": 4
-      },
       "image_url": null,
-      "prep_minutes": 10,
-      "daily_stock": 70
+      "prep_minutes": 3,
+      "daily_stock": 70,
+      "note": "Contains gluten"
     },
     {
       "canteen_id": "sopanam",
@@ -260,19 +210,10 @@
       "category": "Breakfast",
       "price": 40,
       "food_type": "veg",
-      "allergens": [
-        "gluten"
-      ],
-      "nutrition": {
-        "calories": 320,
-        "protein": 8,
-        "carbs": 48,
-        "fat": 12,
-        "fiber": 4.5
-      },
       "image_url": null,
-      "prep_minutes": 12,
-      "daily_stock": 65
+      "prep_minutes": 6,
+      "daily_stock": 65,
+      "note": "Contains gluten"
     },
     {
       "canteen_id": "mba",
@@ -281,19 +222,10 @@
       "category": "Main Course",
       "price": 120,
       "food_type": "non-veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 650,
-        "protein": 35,
-        "carbs": 78,
-        "fat": 22,
-        "fiber": 3
-      },
       "image_url": null,
-      "prep_minutes": 25,
-      "daily_stock": 50
+      "prep_minutes": 4,
+      "daily_stock": 50,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "mba",
@@ -302,19 +234,10 @@
       "category": "Main Course",
       "price": 220,
       "food_type": "non-veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 1100,
-        "protein": 60,
-        "carbs": 130,
-        "fat": 38,
-        "fiber": 5
-      },
       "image_url": null,
-      "prep_minutes": 30,
-      "daily_stock": 30
+      "prep_minutes": 5,
+      "daily_stock": 30,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "mba",
@@ -323,20 +246,10 @@
       "category": "Breads",
       "price": 70,
       "food_type": "veg",
-      "allergens": [
-        "gluten",
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 420,
-        "protein": 12,
-        "carbs": 55,
-        "fat": 16,
-        "fiber": 3
-      },
       "image_url": null,
-      "prep_minutes": 8,
-      "daily_stock": 100
+      "prep_minutes": 6,
+      "daily_stock": 100,
+      "note": "Contains gluten, dairy"
     },
     {
       "canteen_id": "mba",
@@ -345,19 +258,10 @@
       "category": "Main Course",
       "price": 110,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 420,
-        "protein": 22,
-        "carbs": 18,
-        "fat": 32,
-        "fiber": 3
-      },
       "image_url": null,
-      "prep_minutes": 15,
-      "daily_stock": 45
+      "prep_minutes": 5,
+      "daily_stock": 45,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "mba",
@@ -366,19 +270,10 @@
       "category": "Starters",
       "price": 150,
       "food_type": "non-veg",
-      "allergens": [
-        "soy"
-      ],
-      "nutrition": {
-        "calories": 380,
-        "protein": 42,
-        "carbs": 12,
-        "fat": 18,
-        "fiber": 1
-      },
       "image_url": null,
-      "prep_minutes": 20,
-      "daily_stock": 40
+      "prep_minutes": 10,
+      "daily_stock": 40,
+      "note": "Contains soy"
     },
     {
       "canteen_id": "mba",
@@ -387,19 +282,10 @@
       "category": "Main Course",
       "price": 80,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 320,
-        "protein": 15,
-        "carbs": 35,
-        "fat": 14,
-        "fiber": 8
-      },
       "image_url": null,
-      "prep_minutes": 18,
-      "daily_stock": 55
+      "prep_minutes": 3,
+      "daily_stock": 55,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "mba",
@@ -408,19 +294,10 @@
       "category": "Beverages",
       "price": 50,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 180,
-        "protein": 6,
-        "carbs": 32,
-        "fat": 4,
-        "fiber": 1
-      },
       "image_url": null,
-      "prep_minutes": 5,
-      "daily_stock": 80
+      "prep_minutes": 2,
+      "daily_stock": 80,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "samudra",
@@ -429,19 +306,10 @@
       "category": "Meals",
       "price": 80,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 800,
-        "protein": 22,
-        "carbs": 125,
-        "fat": 20,
-        "fiber": 12
-      },
       "image_url": null,
-      "prep_minutes": 15,
-      "daily_stock": 100
+      "prep_minutes": 3,
+      "daily_stock": 100,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "samudra",
@@ -450,17 +318,10 @@
       "category": "Meals",
       "price": 50,
       "food_type": "veg",
-      "allergens": [],
-      "nutrition": {
-        "calories": 350,
-        "protein": 12,
-        "carbs": 62,
-        "fat": 8,
-        "fiber": 8
-      },
       "image_url": null,
-      "prep_minutes": 10,
-      "daily_stock": 75
+      "prep_minutes": 2,
+      "daily_stock": 75,
+      "note": ""
     },
     {
       "canteen_id": "samudra",
@@ -469,19 +330,10 @@
       "category": "Light Meals",
       "price": 40,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 280,
-        "protein": 8,
-        "carbs": 48,
-        "fat": 6,
-        "fiber": 1.5
-      },
       "image_url": null,
-      "prep_minutes": 8,
-      "daily_stock": 90
+      "prep_minutes": 2,
+      "daily_stock": 90,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "samudra",
@@ -490,17 +342,10 @@
       "category": "Meals",
       "price": 60,
       "food_type": "veg",
-      "allergens": [],
-      "nutrition": {
-        "calories": 310,
-        "protein": 9,
-        "carbs": 30,
-        "fat": 15,
-        "fiber": 7
-      },
       "image_url": null,
-      "prep_minutes": 12,
-      "daily_stock": 85
+      "prep_minutes": 3,
+      "daily_stock": 85,
+      "note": ""
     },
     {
       "canteen_id": "samudra",
@@ -509,19 +354,10 @@
       "category": "Beverages",
       "price": 15,
       "food_type": "veg",
-      "allergens": [
-        "dairy"
-      ],
-      "nutrition": {
-        "calories": 40,
-        "protein": 3,
-        "carbs": 5,
-        "fat": 1,
-        "fiber": 0
-      },
       "image_url": null,
-      "prep_minutes": 3,
-      "daily_stock": 120
+      "prep_minutes": 1,
+      "daily_stock": 120,
+      "note": "Contains dairy"
     },
     {
       "canteen_id": "samudra",
@@ -530,17 +366,10 @@
       "category": "Healthy Options",
       "price": 55,
       "food_type": "veg",
-      "allergens": [],
-      "nutrition": {
-        "calories": 160,
-        "protein": 6,
-        "carbs": 18,
-        "fat": 7,
-        "fiber": 6
-      },
       "image_url": null,
-      "prep_minutes": 6,
-      "daily_stock": 60
+      "prep_minutes": 4,
+      "daily_stock": 60,
+      "note": ""
     },
     {
       "canteen_id": "samudra",
@@ -549,17 +378,10 @@
       "category": "Healthy Options",
       "price": 45,
       "food_type": "veg",
-      "allergens": [],
-      "nutrition": {
-        "calories": 120,
-        "protein": 2,
-        "carbs": 30,
-        "fat": 0.5,
-        "fiber": 5
-      },
       "image_url": null,
-      "prep_minutes": 7,
-      "daily_stock": 70
+      "prep_minutes": 3,
+      "daily_stock": 70,
+      "note": ""
     }
   ]
 }

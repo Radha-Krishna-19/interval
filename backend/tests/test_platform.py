@@ -95,7 +95,7 @@ class TestDefaultDeny:
         ("GET", "/api/config"),
         ("GET", "/api/canteens/{canteen_id}/combos"),
         ("GET", "/api/canteens/{canteen_id}/now"),
-        ("GET", "/api/canteens/{canteen_id}/slots"),
+        ("GET", "/api/canteens/{canteen_id}/kitchen"),
         ("POST", "/api/auth/register"),
         ("POST", "/api/auth/complete"),
         ("POST", "/api/auth/login"),

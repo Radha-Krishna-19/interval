@@ -42,7 +42,7 @@ class TestCheckout:
         part = w.cart(item)
         part["items"] *= 2
         assert code(await w.checkout(c, part)) == "VALIDATION"
-        assert code(await w.checkout(c, w.cart(item), w.cart(item, "13:00"))) == "VALIDATION"
+        assert code(await w.checkout(c, w.cart(item), w.cart(item))) == "VALIDATION"
 
     async def test_later_price_change_does_not_touch_the_order(self, w):
         c, item = await w.as_(), await w.item(price=60)
@@ -62,7 +62,7 @@ class TestCheckout:
         r = await w.checkout(c, w.cart(a), w.cart(b, cid="south", qty=2))
         assert code(r) == "ITEMS_UNAVAILABLE"
         assert await w.db.orders.count_documents({}) == 0
-        assert (await w.stock_used(a), await w.slot_used()) == (0, 0)
+        assert await w.stock_used(a) == 0
 
     async def test_item_from_another_canteen_refused(self, w):
         c, item = await w.as_(), await w.item("south")
@@ -73,10 +73,50 @@ class TestCheckout:
         c, item = await w.as_(), await w.item(**change)
         assert code(await w.checkout(c, w.cart(item))) == "ITEMS_UNAVAILABLE"
 
-    @pytest.mark.parametrize("hhmm", ["08:30", "09:00", "12:31", "22:00", "23:00"])
-    async def test_made_up_pickup_times(self, w, hhmm):
+    async def test_no_pickup_time_can_be_sent(self, w):
         c, item = await w.as_(), await w.item()
-        assert code(await w.checkout(c, w.cart(item, hhmm))) == "SLOT_UNAVAILABLE"
+        part = w.cart(item, slot_start="2026-12-01T12:30:00+05:30")
+        assert code(await w.checkout(c, part)) == "VALIDATION"
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"holidays": ["2026-12-01"]},
+            {"hours": [{"day": 2, "open": "08:00", "close": "22:00"}]},  # Wednesday only
+            {"hours": [{"day": 1, "open": "09:30", "close": "22:00"}]},  # opens at 09:30
+            {"hours": [{"day": 1, "open": "08:00", "close": "09:00"}]},  # closed AT 09:00
+        ],
+    )
+    async def test_closed_canteen(self, w, change):
+        c, item = await w.as_(), await w.item()
+        await w.db.canteens.update_one({"_id": "north"}, {"$set": change})
+        assert code(await w.checkout(c, w.cart(item))) == "CANTEEN_CLOSED"
+
+    async def test_the_day_is_the_local_day_not_utc(self, w):
+        hours = [{"day": 2, "open": "00:00", "close": "01:00"}]  # Wednesday after midnight
+        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"hours": hours}})
+        item = await w.item()
+        w.after(hours=15, minutes=15)  # Wed 00:15 in India, still TUESDAY in UTC
+        c = await w.as_()
+        assert code(await w.checkout(c, w.cart(item))) == 201
+
+    async def test_ready_by_is_honest(self, w):
+        c, item = await w.as_(), await w.item(prep_minutes=6)
+        slow = await w.item(prep_minutes=10)
+        first = await w.order(c, item)
+        assert first["ready_by"].startswith("2026-12-01T03:36")  # empty kitchen: 6 minutes
+        part = w.cart(item)
+        part["items"].append({"item_id": slow, "qty": 1})
+        second = (await w.checkout(c, part)).json()["orders"][0]
+        # 6 min of cooking ahead over 3 lanes = 2, then its slowest dish, 10
+        assert second["ready_by"].startswith("2026-12-01T03:42")
+
+    async def test_running_late_is_shown(self, w):
+        c, item = await w.as_(), await w.item(prep_minutes=6)
+        order = await w.order(c, item)
+        assert order["late"] is False
+        w.after(minutes=7)
+        assert (await c.get(f"/orders/{order['id']}")).json()["order"]["late"] is True
 
     async def test_paused_canteen(self, w):
         c, item = await w.as_(), await w.item()
@@ -113,18 +153,31 @@ class TestRaces:
         rs = await asyncio.gather(*[w.checkout(c, w.cart(item)) for c in people])
         codes = [code(r) for r in rs]
         assert codes.count(201) == 1 and codes.count("ITEMS_UNAVAILABLE") == 11
-        assert (await w.stock_used(item), await w.slot_used()) == (1, 1)
+        assert await w.stock_used(item) == 1
 
-    async def test_a_slot_never_overfills(self, w):
-        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"slot_capacity": 5}})
-        item = await w.item()
+    async def test_an_overloaded_kitchen_says_no(self, w):
+        # 10 min each, 2 lanes, 25 min limit: orders 1-4 fit (wait 0, 5, 10, 15 + 10),
+        # the 5th would wait 20 + 10 = 30 minutes.
+        change = {"kitchen_lanes": 2, "max_wait_minutes": 25}
+        await w.db.canteens.update_one({"_id": "north"}, {"$set": change})
+        item = await w.item(prep_minutes=10)
         people = [await w.as_() for _ in range(12)]
         rs = await asyncio.gather(*[w.checkout(c, w.cart(item)) for c in people])
         codes = [code(r) for r in rs]
-        assert codes.count(201) == 5 and codes.count("SLOT_FULL") == 7
-        assert await w.slot_used() == 5
+        assert codes.count(201) == 4 and codes.count("KITCHEN_BUSY") == 8
+        busy = next(r for r in rs if code(r) == "KITCHEN_BUSY").json()["error"]
+        assert busy["details"] == [{"canteen_id": "north", "wait_minutes": 20}]
+        assert (await w.client().get("/canteens/north/kitchen")).json()["busy"] is False
 
-    async def test_empty_slot_first_bookings_all_fit(self, w):
+    async def test_the_queue_moving_lets_orders_in_again(self, w):
+        await w.db.canteens.update_one({"_id": "north"}, {"$set": {"kitchen_lanes": 1}})
+        item, crew = await w.item(prep_minutes=10), await w.as_("crew", "north")
+        orders = [await w.order(await w.as_(), item) for _ in range(2)]
+        assert code(await w.checkout(await w.as_(), w.cart(item))) == "KITCHEN_BUSY"
+        await ready(w, crew, orders[0])
+        assert code(await w.checkout(await w.as_(), w.cart(item))) == 201
+
+    async def test_first_orders_of_the_day_all_fit(self, w):
         item = await w.item(daily_stock=50)
         people = [await w.as_() for _ in range(12)]
         rs = await asyncio.gather(*[w.checkout(c, w.cart(item)) for c in people])
@@ -133,11 +186,8 @@ class TestRaces:
         assert len(tokens) == 12 and await w.stock_used(item) == 12
 
     async def test_parallel_checkouts_cannot_beat_the_limit_of_three(self, w):
-        # Different slots on purpose: sharing one slot would make them wait for each other
-        # and hide a missing per-customer protection.
-        c, item = await w.as_(), await w.item()
-        times = [f"1{h}:{m}0" for h in (2, 3) for m in range(4)]
-        rs = await asyncio.gather(*[w.checkout(c, w.cart(item, t)) for t in times])
+        c, item = await w.as_(), await w.item(prep_minutes=1)
+        rs = await asyncio.gather(*[w.checkout(c, w.cart(item)) for _ in range(8)])
         codes = [code(r) for r in rs]
         assert codes.count(201) == 3 and codes.count("TOO_MANY_ORDERS") == 5
         assert await w.db.orders.count_documents({}) == 3
@@ -160,7 +210,7 @@ class TestRaces:
             *[c.post(f"/orders/{order['id']}/cancel", json={}) for _ in range(6)]
         )
         assert [r.status_code for r in rs].count(200) == 1
-        assert (await w.stock_used(item), await w.slot_used()) == (3, 1)
+        assert await w.stock_used(item) == 3
 
     async def test_cancel_against_start_cooking(self, w):
         c, item = await w.as_(), await w.item(daily_stock=10)
@@ -190,7 +240,7 @@ class TestIdempotency:
         rs = await asyncio.gather(*[w.checkout(c, w.cart(item), key=key) for _ in range(6)])
         assert all(r.status_code in (200, 201) for r in rs)
         assert len({r.json()["orders"][0]["id"] for r in rs}) == 1
-        assert (await w.stock_used(item), await w.slot_used()) == (1, 1)
+        assert await w.stock_used(item) == 1
 
     async def test_double_tap_on_the_third_order(self, w):
         c, item, key = await w.as_(), await w.item(), uuid4().hex
@@ -263,11 +313,12 @@ class TestPrivacy:
 class TestKitchen:
     async def test_board_order_and_flow(self, w):
         c, item, crew = await w.as_(), await w.item(), await w.as_("crew", "north")
-        late = await w.order(c, item, hhmm="13:00")
-        soon = await w.order(c, item, hhmm="12:30", note="less spicy")
+        soon = await w.order(c, item)
+        w.after(seconds=30)
+        late = await w.order(c, item, note="less spicy")
         board = (await crew.get("/orders/board/north")).json()["orders"]
-        assert [o["id"] for o in board] == [soon["id"], late["id"]]
-        assert board[0]["note"] == "less spicy"
+        assert [o["id"] for o in board] == [soon["id"], late["id"]]  # first come, first cooked
+        assert board[1]["note"] == "less spicy"
         await ready(w, crew, soon)
         r = await crew.post(f"/orders/{soon['id']}/collect", json={"code": otp(w, soon["id"])})
         assert (r.json()["order"]["status"], r.json()["order"]["paid"]) == ("COLLECTED", True)
@@ -370,7 +421,7 @@ class TestLateOrders:
         c, item, crew = await w.as_(), await w.item(), await w.as_("crew", "north")
         order = await w.order(c, item)
         await ready(w, crew, order)
-        w.after(hours=4, minutes=1)  # 13:01, slot was 12:30
+        w.after(minutes=31)  # 31 minutes after it was ready
         await self.keep_signed_in(w, c)
         assert await self.status(c, order) == "EXPIRED"
         assert (await w.db.users.find_one({"_id": c.user["_id"]}))["no_shows"] == 1
@@ -380,7 +431,7 @@ class TestLateOrders:
     async def test_food_ready_late_still_waits_for_the_customer(self, w):
         c, item, crew = await w.as_(), await w.item(), await w.as_("crew", "north")
         order = await w.order(c, item)
-        w.after(hours=4, minutes=15)  # 13:15, 45 minutes after the slot
+        w.after(minutes=45)  # the kitchen was slow
         await self.keep_signed_in(w, c, crew)
         await ready(w, crew, order)
         assert await self.status(c, order) == "READY"
@@ -392,9 +443,9 @@ class TestLateOrders:
         c, item = await w.as_(), await w.item()
         for _ in range(3):
             await w.order(c, item)
-        w.after(hours=5, minutes=31)  # 14:31, two hours after the slot
+        w.after(hours=2, minutes=1)  # two hours, never finished
         await self.keep_signed_in(w, c)
-        assert (await w.checkout(c, w.cart(item, "15:00"))).status_code == 201
+        assert (await w.checkout(c, w.cart(item))).status_code == 201
         assert (await w.db.users.find_one({"_id": c.user["_id"]}))["no_shows"] == 0
 
 
@@ -415,7 +466,7 @@ class TestReports:
         q = {"start": "2026-12-01", "end": "2026-12-01"}
         r = (await m.get("/reports/sales", params=q)).json()
         assert (r["orders"], r["revenue"], r["average"]) == (2, 110, 55.0)
-        assert r["by_hour"] == [{"hour": 12, "orders": 2, "revenue": 110}]
+        assert r["by_hour"] == [{"hour": 9, "orders": 2, "revenue": 110}]  # when ordered
         assert [(x["name"], x["qty"]) for x in r["top_items"]] == [("Dosa", 2), ("Tea", 1)]
         q = {"start": "2026-12-02", "end": "2026-12-03"}
         assert (await m.get("/reports/sales", params=q)).json()["orders"] == 0

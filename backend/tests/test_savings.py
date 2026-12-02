@@ -1,22 +1,15 @@
-"""Combos, last plates, pairings, forecasts, the food profile and the optional helper."""
+"""Combos, last plates, pairings, forecasts and the food profile."""
 
 import asyncio
-import json
 from datetime import timedelta
 from uuid import uuid4
 
-import httpx
 import pytest
 
-from app.core.config import Settings
-from app.services.insights import mine, suits, swap_for
+from app.services.insights import mine, suits
 from app.services.prices import best_combos
 
 from .conftest import code
-from .test_orders import otp, ready
-from .test_platform import GOOD
-
-FOOD = {"calories": 100, "protein": 2, "carbs": 10, "fat": 1, "fiber": 1}
 
 
 async def combo(w, ids, price, cid="north"):
@@ -119,7 +112,7 @@ class TestPriceSurprise:
     async def test_a_changed_price_stops_the_order_and_takes_nothing(self, w):
         c, item = await w.as_(), await w.item(price=60, daily_stock=5)
         assert code(await self.pay(w, c, item, 30)) == "PRICE_CHANGED"
-        assert await w.stock_used(item) == 0 and await w.slot_used() == 0
+        assert await w.stock_used(item) == 0
         assert (await self.pay(w, c, item, 60)).status_code == 201
 
     async def test_it_can_never_set_the_price(self, w):
@@ -163,7 +156,7 @@ async def history(w, items, n, days=3, status="COLLECTED"):
                 "items": [{"item_id": i, "name": i, "price": 10, "qty": 1} for i in items],
                 "total": 20,
                 "status": status,
-                "slot_start": w.time - timedelta(days=days),
+                "created_at": w.time - timedelta(days=days),
                 "idempotency_key": uuid4().hex,
             }
         )
@@ -189,7 +182,6 @@ class TestPlate:
     @pytest.mark.parametrize(
         "profile,extra",
         [
-            ({"avoid": ["dairy"]}, {"allergens": ["dairy"]}),
             ({"diet": "veg"}, {"food_type": "non-veg"}),
             ({"monthly_budget": 100}, {"price": 80}),
             ({"ideas": False}, {}),
@@ -200,7 +192,7 @@ class TestPlate:
         side = await w.item(name="Side", **extra)
         await history(w, [dosa, side], 8)
         await history(w, [await w.item()], 8)
-        base = {"diet": "all", "avoid": [], "monthly_budget": None, "ideas": True}
+        base = {"diet": "all", "monthly_budget": None, "ideas": True}
         c = await w.as_(profile={**base, **profile})
         assert [p["item_id"] for p in (await self.ask(c, dosa))["pairs"]] == []
         assert (await self.ask(await w.as_(), dosa))["pairs"][0]["item_id"] == side
@@ -217,35 +209,6 @@ class TestPlate:
         [p] = (await self.ask(await w.as_(), dosa))["pairs"]
         assert (p["item_id"], p["kind"], p["why"]) == (tea, "pairs", "Goes well with it")
 
-    def test_swap_is_better_in_something_and_worse_in_nothing(self):
-        def dish(name, price, protein, fiber, **kw):
-            n = {**FOOD, "protein": protein, "fiber": fiber}
-            return {
-                "id": name,
-                "category": "Snacks",
-                "food_type": "veg",
-                "allergens": [],
-                "price": price,
-                "nutrition": n,
-                "sold_out": False,
-                **kw,
-            }
-
-        samosa = dish("samosa", 25, 4, 2)
-        sundal = dish("sundal", 20, 9, 5)
-        menu = [samosa, sundal]
-        assert swap_for(samosa, menu, {})["item_id"] == "sundal"
-        assert swap_for(samosa, menu, {})["why"] == ["+5 g protein", "+3 g fibre", "saves ₹5"]
-        assert swap_for(sundal, menu, {}) is None
-        assert swap_for(samosa, [samosa, {**sundal, "price": 30}], {}) is None
-        assert (
-            swap_for(samosa, [samosa, {**sundal, "allergens": ["nuts"]}], {"avoid": ["nuts"]})
-            is None
-        )
-        assert swap_for(samosa, [samosa, {**sundal, "food_type": "non-veg"}], {}) is None
-        fried = {**sundal, "nutrition": {**sundal["nutrition"], "fat": 20}}
-        assert swap_for(samosa, [samosa, fried], {}) is None
-
     async def test_stops_selling_once_they_have_the_combo(self, w):
         a, b, c = await w.item(price=45), await w.item(price=15), await w.item()
         await combo(w, [a, b], 50)
@@ -253,24 +216,24 @@ class TestPlate:
         await history(w, [await w.item()], 9)
         me = await w.as_()
         assert (await self.ask(me, a))["pairs"]
-        assert await self.ask(me, a, b) == {"pairs": [], "swap": None}
+        assert await self.ask(me, a, b) == {"pairs": []}
 
-    def test_allergens_win_over_everything(self):
-        milk = {"allergens": ["dairy"], "food_type": "veg"}
-        assert not suits(milk, {"diet": "all", "avoid": ["dairy"]})
-        assert suits(milk, {})
+    def test_diet_is_respected(self):
+        egg = {"food_type": "egg"}
+        assert not suits(egg, {"diet": "veg"})
+        assert suits(egg, {"diet": "egg"}) and suits(egg, {})
 
 
 class TestProfile:
-    BODY = {"diet": "veg", "avoid": ["nuts", "dairy", "nuts"], "monthly_budget": 1500}
+    BODY = {"diet": "veg", "monthly_budget": 1500}
 
     async def test_saved_and_private(self, w):
         c = await w.as_()
         r = await c.put("/auth/me/profile", json=self.BODY)
-        assert r.json()["user"]["profile"]["avoid"] == ["dairy", "nuts"]
+        assert r.json()["user"]["profile"]["diet"] == "veg"
         admin = await w.as_("admin")
         for u in (await admin.get("/users")).json()["users"]:
-            assert "profile" not in u and "breaks" not in u
+            assert "profile" not in u
         r = await admin.patch(f"/users/{c.user['_id']}", json={"active": False})
         assert "profile" not in r.json()["user"]
 
@@ -283,35 +246,11 @@ class TestProfile:
 
     @pytest.mark.parametrize(
         "bad",
-        [{"avoid": ["kryptonite"]}, {"diet": "keto"}, {"monthly_budget": 5}, {"role": "admin"}],
+        [{"avoid": ["nuts"]}, {"diet": "keto"}, {"monthly_budget": 5}, {"role": "admin"}],
     )
     async def test_nonsense_refused(self, w, bad):
         c = await w.as_()
         assert code(await c.put("/auth/me/profile", json=bad)) == "VALIDATION"
-
-    async def test_allergy_warning_before_paying(self, w):
-        c, item = await w.as_(), await w.item(name="Lassi", allergens=["dairy"])
-        await c.put("/auth/me/profile", json=self.BODY)
-        quote = (await c.post("/orders/quote", json={"orders": [w.cart(item)]})).json()
-        assert quote["orders"][0]["warnings"] == [
-            {"item_id": item, "name": "Lassi", "contains": ["dairy"]}
-        ]
-
-
-async def test_wellbeing_adds_up_only_my_collected_food(w):
-    item, crew = await w.item(price=60, nutrition=FOOD), await w.as_("crew", "north")
-    m = await w.as_("manager", "north")
-    await m.post(f"/menu/{item}/deal", json={"price": 50, "minutes": 60})
-    c, stranger = await w.as_(), await w.as_()
-    for who in (c, stranger):
-        order = await w.order(who, item, qty=2)
-        await ready(w, crew, order)
-        await crew.post(f"/orders/{order['id']}/collect", json={"code": otp(w, order["id"])})
-    await w.order(c, item)  # not collected: counts as spent, not as eaten or saved
-    r = (await c.get("/reports/wellbeing")).json()
-    assert (r["saved_this_month"], r["spent_this_month"]) == (20, 150)
-    assert r["days"][-1] == {"date": "2026-12-01", "protein": 4, "fiber": 2, "calories": 200}
-    assert len(r["days"]) == 7
 
 
 class TestManagerInsights:
@@ -353,77 +292,6 @@ class TestManagerInsights:
         assert code(await m.get("/reports/insights?canteen_id=south")) == "NOT_FOUND"
         c = await w.as_()
         assert code(await c.get("/reports/insights")) == "FORBIDDEN"
-
-
-class TestHelper:
-    """The optional model, played by a fake one."""
-
-    def use(self, w, reply, status=200):
-        self.seen = []
-
-        def answer(request):
-            self.seen.append(json.loads(request.content))
-            body = {"choices": [{"message": {"content": reply}}]}
-            return httpx.Response(status, json=body)
-
-        w.ctx.settings.ai_base_url, w.ctx.settings.ai_model = "http://127.0.0.1:1/v1", "test"
-        w.ctx.ai_transport = httpx.MockTransport(answer)
-
-    async def ask(self, c, text="something light"):
-        r = await c.post("/assistant/mood", json={"text": text})
-        assert r.status_code == 200, r.text
-        return r.json()
-
-    async def test_off_by_default(self, w):
-        await w.item(nutrition=FOOD)
-        assert (await self.ask(await w.as_()))["by"] == "rules"
-
-    async def test_picks_real_dishes(self, w):
-        item = await w.item(nutrition=FOOD)
-        self.use(w, '{"tip": "Light and filling.", "picks": [1]}')
-        r = await self.ask(await w.as_())
-        assert (r["by"], r["tip"], r["items"][0]["item_id"]) == ("ai", "Light and filling.", item)
-        assert (await w.client().get("/config")).json()["ai"] is True
-
-    @pytest.mark.parametrize(
-        "reply,status",
-        [
-            ("not json", 200),
-            ('{"tip": "x", "picks": [99]}', 200),
-            ('{"tip": "x", "picks": ["1; drop"]}', 200),
-            ('{"tip": "", "picks": [1]}', 200),
-            ("{}", 500),
-            ("[]", 200),
-        ],
-    )
-    async def test_bad_answers_fall_back_to_the_rules(self, w, reply, status):
-        await w.item(nutrition=FOOD)
-        self.use(w, reply, status)
-        assert (await self.ask(await w.as_()))["by"] == "rules"
-
-    async def test_allergens_are_removed_before_the_model_sees_the_menu(self, w):
-        await w.item(name="Safe", nutrition=FOOD)
-        await w.item(name="Peanut Bomb", nutrition=FOOD, allergens=["nuts"])
-        self.use(w, '{"tip": "ok", "picks": [1, 2, 3]}')
-        c = await w.as_(profile={"diet": "all", "avoid": ["nuts"]})
-        r = await self.ask(c)
-        assert [i["name"] for i in r["items"]] == ["Safe"]
-        sent = json.dumps(self.seen)
-        assert "Peanut" not in sent
-        for private in (c.user["email"], c.user["_id"], c.user["name"]):
-            assert private not in sent
-
-    async def test_limits_quietly_fall_back(self, w):
-        await w.item(nutrition=FOOD)
-        self.use(w, '{"tip": "ok", "picks": [1]}')
-        c = await w.as_()
-        answers = [(await self.ask(c))["by"] for _ in range(22)]
-        assert answers.count("ai") == 20 and answers[-1] == "rules"
-
-    def test_plain_http_to_the_internet_refused_in_production(self):
-        with pytest.raises(ValueError):
-            Settings(**GOOD, ai_base_url="http://models.example.com/v1")
-        assert Settings(**GOOD, ai_base_url="http://127.0.0.1:11434/v1")
 
 
 async def test_combo_deleted_while_paying_never_half_applies(w):

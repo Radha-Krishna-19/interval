@@ -1,4 +1,4 @@
-"""Weekly breaks, ratings, the wall display, public config and serving the website."""
+"""Ratings, the wall display, public config and serving the website."""
 
 import asyncio
 from pathlib import Path
@@ -9,39 +9,6 @@ from app.main import build
 
 from .conftest import code
 from .test_orders import otp, ready
-
-MON = {"day": 0, "start": "10:50", "end": "11:10"}
-
-
-class TestBreaks:
-    async def test_saved_sorted_and_returned(self, w):
-        c = await w.as_()
-        late = {"day": 0, "start": "15:00", "end": "15:20"}
-        r = await c.put("/auth/me/breaks", json={"breaks": [late, MON]})
-        assert r.json()["user"]["breaks"] == [MON, late]
-        assert (await c.get("/auth/me")).json()["user"]["breaks"] == [MON, late]
-
-    @pytest.mark.parametrize(
-        "breaks",
-        [
-            [MON, {"day": 0, "start": "11:00", "end": "11:30"}],
-            [{"day": 0, "start": "11:10", "end": "10:50"}],
-            [{"day": 7, "start": "10:50", "end": "11:10"}],
-            [{"day": 0, "start": "10:50:30", "end": "11:10"}],
-            [{**MON, "role": "admin"}],
-            [
-                {"day": d % 7, "start": f"{d // 7:02}:00", "end": f"{d // 7:02}:30"}
-                for d in range(29)
-            ],
-        ],
-    )
-    async def test_nonsense_refused(self, w, breaks):
-        c = await w.as_()
-        assert code(await c.put("/auth/me/breaks", json={"breaks": breaks})) == "VALIDATION"
-
-    async def test_customers_only(self, w):
-        c = await w.as_("crew", "north")
-        assert code(await c.put("/auth/me/breaks", json={"breaks": []})) == "FORBIDDEN"
 
 
 class TestRatings:
@@ -123,7 +90,6 @@ async def test_config_is_public_and_holds_no_secrets(w):
         "org_name": "Your College",
         "timezone": "Asia/Kolkata",
         "email_domains": ["students.test.edu", "test.edu"],
-        "ai": False,
     }
 
 

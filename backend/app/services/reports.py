@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from ..core.context import Ctx
 from ..core.errors import AppError
 from ..core.roles import Actor, Role, ensure_canteen
-from .slots import midnight
+from .clock import midnight
 from .statuses import COLLECTED
 
 
@@ -21,11 +21,11 @@ async def sales(ctx: Ctx, actor: Actor, start: date, end: date, canteen_id: str 
         ensure_canteen(actor, canteen_id)
     until = midnight(ctx, end + timedelta(days=1))
     # Only COLLECTED counts: money that really changed hands.
-    match = {"status": COLLECTED, "slot_start": {"$gte": midnight(ctx, start), "$lt": until}}
+    match = {"status": COLLECTED, "created_at": {"$gte": midnight(ctx, start), "$lt": until}}
     if canteen_id:
         match["canteen_id"] = canteen_id
     totals = {"orders": {"$sum": 1}, "revenue": {"$sum": "$total"}}
-    hour = {"$hour": {"date": "$slot_start", "timezone": ctx.settings.timezone}}
+    hour = {"$hour": {"date": "$created_at", "timezone": ctx.settings.timezone}}
     per_item = {
         "_id": "$items.item_id",
         "name": {"$last": "$items.name"},
@@ -74,12 +74,12 @@ async def spending(ctx: Ctx, actor: Actor) -> dict:
     }
     group: dict = {"_id": None}
     for name, day in starts.items():
-        since = {"$gte": ["$slot_start", midnight(ctx, day)]}
+        since = {"$gte": ["$created_at", midnight(ctx, day)]}
         group[name] = {"$sum": {"$cond": [since, "$total", 0]}}
     match = {
         "customer_id": actor.id,
         "status": COLLECTED,
-        "slot_start": {"$gte": midnight(ctx, min(starts.values()))},
+        "created_at": {"$gte": midnight(ctx, min(starts.values()))},
     }
     rows = await (await ctx.db.orders.aggregate([{"$match": match}, {"$group": group}])).to_list(1)
     return {k: rows[0][k] if rows else 0 for k in starts}

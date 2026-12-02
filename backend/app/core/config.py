@@ -25,11 +25,6 @@ class Settings(BaseSettings):
     email_domains: str
     web_origins: str = "http://localhost:3000"
 
-    # Optional meal helper (see services/ai.py). Empty = off, and nothing leaves this server.
-    ai_base_url: str = ""
-    ai_model: str = ""
-    ai_key: str = ""
-
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -63,9 +58,6 @@ class Settings(BaseSettings):
         if self.is_production:
             if any(not o.startswith("https://") for o in self.origins):
                 raise ValueError("WEB_ORIGINS must be https in production")
-            local = ("http://localhost:", "http://127.0.0.1:")
-            if self.ai_base_url and not self.ai_base_url.startswith(("https://", *local)):
-                raise ValueError("AI_BASE_URL must be https in production")
             if "change-me" in self.secret_key or len(set(self.secret_key)) < 12:
                 raise ValueError("SECRET_KEY must be a real random secret in production")
             if not (self.smtp_host and self.mail_from):

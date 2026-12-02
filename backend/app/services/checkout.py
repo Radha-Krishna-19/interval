@@ -1,13 +1,15 @@
 """CHECKOUT: the most important code in the project.
 
 One cart can hold food from several canteens, giving one order per canteen. In ONE
-transaction: book each slot, take each dish's stock, write each order with prices
-read from the database. If anything fails, all of it is undone.
+transaction: check each kitchen isn't overloaded, take each dish's stock, write each
+order with prices read from the database. If anything fails, all of it is undone.
+
+There is no pickup time to choose. The order joins the kitchen queue and gets an
+honest "ready by" from queue.py.
 """
 
 import hashlib
 import json
-from datetime import UTC
 from uuid import uuid4
 
 from pymongo.errors import DuplicateKeyError
@@ -16,11 +18,11 @@ from ..core import counters
 from ..core.context import Ctx
 from ..core.errors import AppError
 from ..core.roles import Actor, Role
-from . import deals
+from . import deals, queue
+from .clock import is_open, local_date
 from .orders import sweep
 from .prices import best_combos, price_of
 from .sessions import unauthenticated
-from .slots import local_date, upcoming
 from .statuses import ACTIVE, PLACED
 
 MAX_ACTIVE = 3
@@ -43,9 +45,8 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
         raise AppError(404, "NOT_FOUND", "Canteen not found")
     if c["orders_paused"]:
         raise AppError(409, "CANTEEN_PAUSED", f"{c['name']} isn't taking orders right now")
-    start = part["slot_start"].astimezone(UTC)
-    if start not in upcoming(c, ctx.now(), ctx.settings.tz):
-        raise AppError(409, "SLOT_UNAVAILABLE", "That pickup time is no longer available")
+    if not is_open(c, ctx.now(), ctx.settings.tz):
+        raise AppError(409, "CANTEEN_CLOSED", f"{c['name']} is closed right now")
 
     wanted = {line["item_id"]: line["qty"] for line in part["items"]}
     query = {"_id": {"$in": list(wanted)}, "canteen_id": c["_id"], "archived": False}
@@ -61,7 +62,6 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
             "price": price_of(found[i], ctx.now()),
             "full_price": found[i]["price"],
             "qty": qty,
-            "nutrition": found[i]["nutrition"],
         }
         for i, qty in wanted.items()
     ]
@@ -69,13 +69,11 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
     total = sum(x["price"] * x["qty"] for x in lines) - sum(x["saving"] for x in combos)
     return {
         "canteen": c,
-        "slot_key": counters.slot_key(c["_id"], start),
-        "slot_start": start,
+        "cook_minutes": queue.cook_minutes([found[i]["prep_minutes"] for i in wanted]),
         "lines": lines,
         "combos": combos,
         "total": total,
         "saved": sum(x["full_price"] * x["qty"] for x in lines) - total,
-        "allergens": {i: found[i]["allergens"] for i in wanted},
         "limits": {i: found[i]["daily_stock"] for i in wanted},  # None = unlimited
     }
 
@@ -83,8 +81,6 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
 async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
     """The real price, before the customer confirms. Changes nothing."""
     _customer_only(actor)
-    user = await ctx.db.users.find_one({"_id": actor.id}, {"profile": 1})
-    avoid = set(((user or {}).get("profile") or {}).get("avoid", []))
     today, out = local_date(ctx.now(), ctx.settings.tz), []
     for part in parts:
         p = await price(ctx, part)
@@ -98,19 +94,16 @@ async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
         ]
         if short:
             raise _unavailable("Some dishes just sold out", short)
+        kitchen = await queue.status(ctx, p["canteen"])
         out.append(
             {
                 "canteen_id": p["canteen"]["_id"],
-                "slot_start": p["slot_start"],
                 "items": [{k: x[k] for k in SHOWN} for x in p["lines"]],
                 "combos": p["combos"],
                 "total": p["total"],
                 "saved": p["saved"],
-                "warnings": [
-                    {"item_id": x["item_id"], "name": x["name"], "contains": sorted(bad)}
-                    for x in p["lines"]
-                    if (bad := avoid & set(p["allergens"][x["item_id"]]))
-                ],
+                "ready_in": kitchen["wait_minutes"] + p["cook_minutes"],
+                "ahead": kitchen["ahead"],
             }
         )
     return {
@@ -148,7 +141,6 @@ async def checkout(
     for part in parts:  # a first look: fail early, and create the counters we need
         p = await price(ctx, part)
         cid = p["canteen"]["_id"]
-        await counters.ensure(ctx.db, p["slot_key"], now)
         for item_id, limit in p["limits"].items():
             if limit is not None:
                 await counters.ensure(ctx.db, counters.stock_key(item_id, today), now)
@@ -183,9 +175,22 @@ async def checkout(
     async def place(part: dict, session) -> dict:
         p = await price(ctx, part, session)  # again: prices may have changed since
         c = p["canteen"]
-        if not await counters.take(ctx.db, p["slot_key"], 1, c["slot_capacity"], session):
+        # OVERLOAD GUARD: past the manager's limit, saying "no" now beats a cold, angry
+        # queue later. Every checkout at this canteen first writes one shared document, so
+        # two checkouts at once conflict and one is retried AFTER seeing the other's order.
+        # (Reading alone would not do it: both would see the same queue and both slip in.)
+        await ctx.db.counters.update_one(
+            {"_id": f"kitchen:{c['_id']}"}, {"$inc": {"n": 1}}, upsert=True, session=session
+        )
+        wait = queue.wait_minutes(
+            await queue.backlog(ctx, c["_id"], session), c["kitchen_lanes"], now
+        )
+        if wait + p["cook_minutes"] > c["max_wait_minutes"]:
             raise AppError(
-                409, "SLOT_FULL", "That pickup time just filled up. Please pick another."
+                409,
+                "KITCHEN_BUSY",
+                f"{c['name']} is at its limit (about {wait} min wait). Try again in a few minutes.",
+                [{"canteen_id": c["_id"], "wait_minutes": wait}],
             )
         stock_taken = []
         for x in p["lines"]:
@@ -206,7 +211,8 @@ async def checkout(
             "combos": p["combos"],
             "total": p["total"],
             "saved": p["saved"],
-            "slot_start": p["slot_start"],
+            "cook_minutes": p["cook_minutes"],
+            "ready_by": queue.ready_by(now, wait, p["cook_minutes"]),
             "note": part["note"],
             "status": PLACED,
             "history": [{"status": PLACED, "by": actor.id, "at": now}],

@@ -53,7 +53,6 @@ async def history(db, settings, days: int = 35, per_day: int = 24) -> None:
                     "price": i["price"],
                     "full_price": i["price"],
                     "qty": 1,
-                    "nutrition": i["nutrition"],
                 }
                 for i in picked
             ]
@@ -71,7 +70,8 @@ async def history(db, settings, days: int = 35, per_day: int = 24) -> None:
                     "stock_date": day.isoformat(),
                     "total": sum(x["price"] for x in lines),
                     "saved": 0,
-                    "slot_start": at,
+                    "cook_minutes": max(i["prep_minutes"] for i in picked),
+                    "ready_by": at,
                     "note": "",
                     "status": "COLLECTED",
                     "history": [{"status": s, "by": "demo", "at": at} for s in steps],

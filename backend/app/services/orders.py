@@ -36,13 +36,15 @@ def _bad_move(current: str, to: str) -> AppError:
 
 
 def view(ctx: Ctx, order: dict, actor: Actor) -> dict:
-    keys = ("canteen_id", "token", "items", "total", "slot_start", "note", "status", "paid")
+    keys = ("canteen_id", "token", "items", "total", "ready_by", "note", "status", "paid")
     body = {
         "id": order["_id"],
         **{k: order[k] for k in keys},
         "combos": order.get("combos", []),
         "saved": order.get("saved", 0),
         "created_at": order["created_at"],
+        # Promised time passed and it's still in the kitchen: shown to staff AND customer.
+        "late": order["status"] in (PLACED, PREPARING) and ctx.now() > order["ready_by"],
         "history": [
             {"status": h["status"], "at": h["at"], "reason": h.get("reason")}
             for h in order["history"]
@@ -97,12 +99,11 @@ async def sweep(ctx: Ctx, which: dict) -> None:
     """Tidy up late orders whenever somebody looks (no background job needed)."""
     now = ctx.now()
     late = now - EXPIRE_AFTER
-    # Late measured from the slot AND from when it was ready: food finished after its
-    # slot still waits 30 minutes for the customer.
-    no_show = {"status": READY, "slot_start": {"$lt": late}, "ready_at": {"$lt": late}}
+    # Measured from when the food was READY: the customer always gets the full 30 minutes.
+    no_show = {"status": READY, "ready_at": {"$lt": late}}
     forgotten = {
         "status": {"$in": [PLACED, PREPARING]},
-        "slot_start": {"$lt": now - ABANDON_AFTER},
+        "created_at": {"$lt": now - ABANDON_AFTER},
     }
     for query, to, reason in (
         (no_show, EXPIRED, "not collected in time"),
@@ -132,7 +133,8 @@ async def board(ctx: Ctx, actor: Actor, canteen_id: str) -> list[dict]:
     ensure_canteen(actor, canteen_id)
     await sweep(ctx, {"canteen_id": canteen_id})
     cursor = ctx.db.orders.find({"canteen_id": canteen_id, "status": {"$in": ACTIVE}})
-    orders = await cursor.sort([("slot_start", 1), ("token", 1)]).to_list(500)
+    # First come, first cooked.
+    orders = await cursor.sort([("created_at", 1), ("token", 1)]).to_list(500)
     return [view(ctx, o, actor) for o in orders]
 
 
@@ -141,11 +143,11 @@ async def now_showing(ctx: Ctx, canteen_id: str) -> dict:
     late = ctx.now() - EXPIRE_AFTER
     cursor = ctx.db.orders.find(
         {"canteen_id": canteen_id, "status": {"$in": [PREPARING, READY]}},
-        {"token": 1, "status": 1, "slot_start": 1, "ready_at": 1},
-    ).sort([("slot_start", 1), ("token", 1)])
+        {"token": 1, "status": 1, "ready_at": 1},
+    ).sort([("created_at", 1), ("token", 1)])
     show: dict = {PREPARING: [], READY: []}
     for o in await cursor.to_list(500):
-        if o["status"] == READY and o["slot_start"] < late and o["ready_at"] < late:
+        if o["status"] == READY and o["ready_at"] < late:
             continue  # expired; the next person to look will tidy it up
         show[o["status"]].append(o["token"])
     return {"preparing": show[PREPARING], "ready": show[READY]}
@@ -210,8 +212,6 @@ async def cancel(ctx: Ctx, actor: Actor, order_id: str, reason: str | None) -> d
 
     async def work(session):
         done = await _move(ctx, order, CANCELLED, actor.id, reason=reason, session=session)
-        slot = counters.slot_key(order["canteen_id"], order["slot_start"])
-        await counters.give_back(ctx.db, slot, 1, session)
         for x in order["items"]:
             if x["item_id"] in order["stock_taken"]:
                 stock = counters.stock_key(x["item_id"], order["stock_date"])

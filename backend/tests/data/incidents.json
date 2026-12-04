@@ -1,0 +1,14 @@
+[
+ {"alerts": [["AppDown","critical"]], "root": "AppDown", "severity": "critical"},
+ {"alerts": [["AppDown","critical"],["HighErrorRate","critical"]], "root": "AppDown", "severity": "critical"},
+ {"alerts": [["HighErrorRate","critical"],["SlowRequests","warning"]], "root": "HighErrorRate", "severity": "critical"},
+ {"alerts": [["SlowRequests","warning"]], "root": "SlowRequests", "severity": "warning"},
+ {"alerts": [["SlowRequests","warning"],["KitchenTurningPeopleAway","warning"]], "root": "SlowRequests", "severity": "warning"},
+ {"alerts": [["KitchenTurningPeopleAway","warning"]], "root": "KitchenTurningPeopleAway", "severity": "warning"},
+ {"alerts": [["KitchenTurningPeopleAway","warning"],["ReadyTimeEstimateOff","warning"]], "root": "KitchenTurningPeopleAway", "severity": "warning"},
+ {"alerts": [["ReadyTimeEstimateOff","warning"]], "root": "ReadyTimeEstimateOff", "severity": "warning"},
+ {"alerts": [["RefundsStuck","critical"]], "root": "RefundsStuck", "severity": "critical"},
+ {"alerts": [["RefundsStuck","critical"],["HighErrorRate","critical"]], "root": "HighErrorRate", "severity": "critical"},
+ {"alerts": [["ReadyTimeEstimateOff","warning"],["RefundsStuck","critical"]], "root": "RefundsStuck", "severity": "critical"},
+ {"alerts": [["AppDown","critical"],["SlowRequests","warning"],["KitchenTurningPeopleAway","warning"]], "root": "AppDown", "severity": "critical"}
+]

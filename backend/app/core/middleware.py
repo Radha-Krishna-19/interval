@@ -11,6 +11,16 @@ WEB_CSP = (
     b"default-src 'self'; img-src 'self' https: data:; object-src 'none'; "
     b"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
+# Razorpay's checkout runs its own script and frames. Added only when it is switched on.
+RAZORPAY_CSP = (
+    b"default-src 'self'; img-src 'self' https: data:; object-src 'none'; "
+    b"script-src 'self' https://checkout.razorpay.com; "
+    b"frame-src https://api.razorpay.com https://checkout.razorpay.com; "
+    b"connect-src 'self' https://lumberjack.razorpay.com; "
+    b"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+# Server-to-server calls signed with a shared secret instead of a browser Origin.
+SIGNED_PATHS = {"/api/payments/webhook"}
 HEADERS = [
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
@@ -30,8 +40,9 @@ class _TooBig(Exception):
 class Guard:
     """Plain ASGI middleware (wraps HTTP only; sockets do their own check)."""
 
-    def __init__(self, app, origins: list[str], production: bool):
+    def __init__(self, app, origins: list[str], production: bool, razorpay: bool = False):
         self.app, self.origins, self.production = app, set(origins), production
+        self.web_csp = RAZORPAY_CSP if razorpay else WEB_CSP
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -47,7 +58,9 @@ class Guard:
                 if docs:
                     del safe[CSP]
                 if not scope["path"].startswith("/api"):
-                    safe[CSP] = WEB_CSP
+                    safe[CSP] = self.web_csp
+                    if self.web_csp is RAZORPAY_CSP:  # its UPI/netbanking pop-ups report back
+                        safe[b"cross-origin-opener-policy"] = b"same-origin-allow-popups"
                     # /assets/ names contain a hash of their content, so they never change.
                     forever = scope["path"].startswith("/assets/") and message["status"] == 200
                     cache = b"public, max-age=31536000, immutable" if forever else b"no-cache"
@@ -64,7 +77,7 @@ class Guard:
             await send(message)
 
         # CSRF: a browser always sends Origin on these methods and other sites can't fake it.
-        if scope["method"] not in SAFE_METHODS:
+        if scope["method"] not in SAFE_METHODS and scope["path"] not in SIGNED_PATHS:
             if headers.get(b"origin", b"").decode("latin-1") not in self.origins:
                 return await _reply(
                     send_with_headers, 403, "BAD_ORIGIN", "Request from an unknown site"

@@ -1,0 +1,10 @@
+{
+  "name": "Interval",
+  "short_name": "Interval",
+  "description": "Order and pay for canteen food, then collect it with a code. No queue.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3eee3",
+  "theme_color": "#f3eee3",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

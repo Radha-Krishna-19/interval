@@ -97,9 +97,8 @@ class World:
                 "image_url": None,
                 "hours": ALL_WEEK,
                 "holidays": [],
-                "slot_minutes": 10,
-                "lead_minutes": 10,
-                "slot_capacity": 20,
+                "kitchen_lanes": 3,
+                "max_wait_minutes": 25,
                 "orders_paused": False,
                 "active": True,
                 "created_at": self.time,
@@ -116,8 +115,7 @@ class World:
             "category": "Breakfast",
             "price": price,
             "food_type": "veg",
-            "allergens": [],
-            "nutrition": None,
+            "note": "",
             "image_url": None,
             "prep_minutes": 5,
             "daily_stock": None,
@@ -129,10 +127,9 @@ class World:
         await self.db.menu_items.insert_one(doc)
         return doc["_id"]
 
-    def cart(self, item, hhmm="12:30", cid="north", qty=1, **extra) -> dict:
+    def cart(self, item, cid="north", qty=1, **extra) -> dict:
         return {
             "canteen_id": cid,
-            "slot_start": f"2026-12-01T{hhmm}:00+05:30",
             "items": [{"item_id": item, "qty": qty}],
             **extra,
         }
@@ -142,17 +139,23 @@ class World:
         body = {"orders": list(parts)}
         return await client.post("/orders/checkout", json=body, headers=headers)
 
-    async def order(self, client, item, **kw) -> dict:
+    async def order(self, client, item, pay=True, **kw) -> dict:
+        """Checkout AND pay (the usual case). pay=False leaves it waiting as PAYING."""
         r = await self.checkout(client, self.cart(item, **kw))
         assert r.status_code == 201, r.text
-        return r.json()["orders"][0]
+        if not pay:
+            return r.json()["orders"][0]
+        return (await self.pay(client, r.json()["payment"]))["orders"][0]
+
+    async def pay(self, client, payment) -> dict:
+        """The pretend gateway's Pay button, then the same confirm a real payment uses."""
+        signed = (await client.post(f"/payments/{payment['id']}/test-pay")).json()
+        r = await client.post(f"/payments/{payment['id']}/confirm", json=signed)
+        assert r.status_code == 200, r.text
+        return r.json()
 
     async def stock_used(self, item) -> int:
         doc = await self.db.counters.find_one({"_id": f"stock:{item}:2026-12-01"})
-        return doc["n"] if doc else 0
-
-    async def slot_used(self, cid="north", utc="07:00") -> int:
-        doc = await self.db.counters.find_one({"_id": f"slot:{cid}:2026-12-01T{utc}:00+00:00"})
         return doc["n"] if doc else 0
 
     def token(self) -> str:

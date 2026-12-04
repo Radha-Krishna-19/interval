@@ -95,10 +95,11 @@ class TestDefaultDeny:
         ("GET", "/api/config"),
         ("GET", "/api/canteens/{canteen_id}/combos"),
         ("GET", "/api/canteens/{canteen_id}/now"),
-        ("GET", "/api/canteens/{canteen_id}/slots"),
+        ("GET", "/api/canteens/{canteen_id}/kitchen"),
         ("POST", "/api/auth/register"),
         ("POST", "/api/auth/complete"),
         ("POST", "/api/auth/login"),
+        ("POST", "/api/auth/mfa/verify"),  # guarded by the 5-minute ticket instead
         ("POST", "/api/auth/refresh"),
         ("POST", "/api/auth/logout"),
         ("POST", "/api/auth/forgot-password"),

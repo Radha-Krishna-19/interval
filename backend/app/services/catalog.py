@@ -9,11 +9,12 @@ from ..core import counters
 from ..core.context import Ctx
 from ..core.errors import AppError, forbidden, not_found
 from ..core.roles import Actor, Role, ensure_canteen
+from . import queue
+from .clock import is_open, local_date
 from .prices import price_of
-from .slots import is_open, local_date, upcoming
 
 HIDDEN = {"_id", "created_at", "archived", "rating_sum", "rating_count", "deal", "price"}
-NULLABLE = {"image_url", "nutrition", "daily_stock"}
+NULLABLE = {"image_url", "daily_stock"}
 
 
 def _clean(change: dict) -> dict:
@@ -36,8 +37,6 @@ def storable(fields: dict) -> dict:
         ]
     if "holidays" in out:
         out["holidays"] = sorted({d.isoformat() for d in out["holidays"]})
-    if "allergens" in out:
-        out["allergens"] = sorted({str(a) for a in out["allergens"]})
     return out
 
 
@@ -83,20 +82,10 @@ async def update_canteen(ctx: Ctx, actor: Actor, canteen_id: str, change: dict) 
     return canteen_view(ctx, c)
 
 
-async def slots(ctx: Ctx, canteen_id: str) -> dict:
+async def kitchen(ctx: Ctx, canteen_id: str) -> dict:
+    """Live queue for the menu page: how many orders ahead and roughly how long."""
     c = await get_canteen(ctx, canteen_id)
-    starts = upcoming(c, ctx.now(), ctx.settings.tz)
-    keys = {s: counters.slot_key(canteen_id, s) for s in starts}
-    used = await counters.read_many(ctx.db, list(keys.values()))
-    out = []
-    for start, key in keys.items():
-        left = max(0, c["slot_capacity"] - used.get(key, 0))
-        out.append({"start": start, "left": left, "available": left > 0 and not c["orders_paused"]})
-    return {
-        "orders_paused": c["orders_paused"],
-        "capacity": c["slot_capacity"],
-        "slots": out,
-    }
+    return {"orders_paused": c["orders_paused"], **await queue.status(ctx, c)}
 
 
 # ---- menu ----

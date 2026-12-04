@@ -1,13 +1,15 @@
 """CHECKOUT: the most important code in the project.
 
 One cart can hold food from several canteens, giving one order per canteen. In ONE
-transaction: book each slot, take each dish's stock, write each order with prices
-read from the database. If anything fails, all of it is undone.
+transaction: check each kitchen isn't overloaded, take each dish's stock, write each
+order with prices read from the database. If anything fails, all of it is undone.
+
+There is no pickup time to choose. The order joins the kitchen queue and gets an
+honest "ready by" from queue.py.
 """
 
 import hashlib
 import json
-from datetime import UTC
 from uuid import uuid4
 
 from pymongo.errors import DuplicateKeyError
@@ -16,12 +18,12 @@ from ..core import counters
 from ..core.context import Ctx
 from ..core.errors import AppError
 from ..core.roles import Actor, Role
-from . import deals
+from . import deals, payments, queue
+from .clock import is_open, local_date
 from .orders import sweep
 from .prices import best_combos, price_of
 from .sessions import unauthenticated
-from .slots import local_date, upcoming
-from .statuses import ACTIVE, PLACED
+from .statuses import ACTIVE, PAYING
 
 MAX_ACTIVE = 3
 SHOWN = ("item_id", "name", "price", "full_price", "qty")
@@ -43,9 +45,8 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
         raise AppError(404, "NOT_FOUND", "Canteen not found")
     if c["orders_paused"]:
         raise AppError(409, "CANTEEN_PAUSED", f"{c['name']} isn't taking orders right now")
-    start = part["slot_start"].astimezone(UTC)
-    if start not in upcoming(c, ctx.now(), ctx.settings.tz):
-        raise AppError(409, "SLOT_UNAVAILABLE", "That pickup time is no longer available")
+    if not is_open(c, ctx.now(), ctx.settings.tz):
+        raise AppError(409, "CANTEEN_CLOSED", f"{c['name']} is closed right now")
 
     wanted = {line["item_id"]: line["qty"] for line in part["items"]}
     query = {"_id": {"$in": list(wanted)}, "canteen_id": c["_id"], "archived": False}
@@ -61,21 +62,22 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
             "price": price_of(found[i], ctx.now()),
             "full_price": found[i]["price"],
             "qty": qty,
-            "nutrition": found[i]["nutrition"],
         }
         for i, qty in wanted.items()
     ]
+    learnt = await queue.learned(ctx, c["_id"])
+    cook, key_item = queue.dish_minutes([found[i] for i in wanted], learnt)
     combos = best_combos(lines, await deals.for_canteen(ctx, c["_id"], session))
     total = sum(x["price"] * x["qty"] for x in lines) - sum(x["saving"] for x in combos)
     return {
         "canteen": c,
-        "slot_key": counters.slot_key(c["_id"], start),
-        "slot_start": start,
+        "cook_minutes": cook,
+        "key_item": key_item,  # the dish that decides the time: what the kitchen learns from
+        "learnt": learnt,
         "lines": lines,
         "combos": combos,
         "total": total,
         "saved": sum(x["full_price"] * x["qty"] for x in lines) - total,
-        "allergens": {i: found[i]["allergens"] for i in wanted},
         "limits": {i: found[i]["daily_stock"] for i in wanted},  # None = unlimited
     }
 
@@ -83,8 +85,6 @@ async def price(ctx: Ctx, part: dict, session=None) -> dict:
 async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
     """The real price, before the customer confirms. Changes nothing."""
     _customer_only(actor)
-    user = await ctx.db.users.find_one({"_id": actor.id}, {"profile": 1})
-    avoid = set(((user or {}).get("profile") or {}).get("avoid", []))
     today, out = local_date(ctx.now(), ctx.settings.tz), []
     for part in parts:
         p = await price(ctx, part)
@@ -98,19 +98,20 @@ async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
         ]
         if short:
             raise _unavailable("Some dishes just sold out", short)
+        kitchen = await queue.status(ctx, p["canteen"])
+        mid = kitchen["wait_minutes"] + p["cook_minutes"]
+        low, high = queue.window(mid, p["learnt"])
         out.append(
             {
                 "canteen_id": p["canteen"]["_id"],
-                "slot_start": p["slot_start"],
                 "items": [{k: x[k] for k in SHOWN} for x in p["lines"]],
                 "combos": p["combos"],
                 "total": p["total"],
                 "saved": p["saved"],
-                "warnings": [
-                    {"item_id": x["item_id"], "name": x["name"], "contains": sorted(bad)}
-                    for x in p["lines"]
-                    if (bad := avoid & set(p["allergens"][x["item_id"]]))
-                ],
+                "ready_in": mid,
+                "ready_low_in": low,
+                "ready_high_in": high,
+                "ahead": kitchen["ahead"],
             }
         )
     return {
@@ -122,8 +123,10 @@ async def quote(ctx: Ctx, actor: Actor, parts: list[dict]) -> dict:
 
 async def checkout(
     ctx: Ctx, actor: Actor, parts: list[dict], key: str, expected: int | None = None
-) -> tuple[list[dict], bool]:
-    """Returns (orders, replayed). Sending the same key again returns the SAME orders.
+) -> tuple[list[dict], dict, bool]:
+    """Returns (orders, payment, replayed). The same key again returns the SAME ones.
+
+    The orders wait as PAYING with their food reserved; payments.py moves them on.
 
     `expected` is the total the customer SAW. It never sets the price; it can only stop an
     order whose price changed in between (a last-plates offer that just ended).
@@ -139,8 +142,12 @@ async def checkout(
             raise AppError(422, "KEY_REUSED", "This checkout key belongs to a different cart")
         return done
 
+    async def payment_for(session=None) -> dict:
+        mine = {"customer_id": actor.id, "idempotency_key": key}
+        return await ctx.db.payments.find_one(mine, session=session)
+
     if done := await already():
-        return done, True
+        return done, await payments.open_at_gateway(ctx, await payment_for()), True
     await sweep(ctx, {"customer_id": actor.id})
 
     now, today = ctx.now(), local_date(ctx.now(), ctx.settings.tz)
@@ -148,7 +155,6 @@ async def checkout(
     for part in parts:  # a first look: fail early, and create the counters we need
         p = await price(ctx, part)
         cid = p["canteen"]["_id"]
-        await counters.ensure(ctx.db, p["slot_key"], now)
         for item_id, limit in p["limits"].items():
             if limit is not None:
                 await counters.ensure(ctx.db, counters.stock_key(item_id, today), now)
@@ -164,7 +170,7 @@ async def checkout(
         if touched.matched_count == 0:
             raise unauthenticated()
         if twin := await already(session):  # a double-tap that waited for its twin
-            return twin, True
+            return twin, await payment_for(session), True
         active = await ctx.db.orders.count_documents(
             {"customer_id": actor.id, "status": {"$in": ACTIVE}}, session=session
         )
@@ -178,14 +184,32 @@ async def checkout(
             raise AppError(
                 409, "PRICE_CHANGED", f"The price is now ₹{total}. Please check and confirm."
             )
-        return made, False
+        payment = payments.new_payment(ctx, actor, made, key)
+        for o in made:
+            o["payment_id"] = payment["_id"]
+        await ctx.db.orders.insert_many(made, session=session)
+        await ctx.db.payments.insert_one(payment, session=session)
+        return made, payment, False
 
     async def place(part: dict, session) -> dict:
         p = await price(ctx, part, session)  # again: prices may have changed since
         c = p["canteen"]
-        if not await counters.take(ctx.db, p["slot_key"], 1, c["slot_capacity"], session):
+        # OVERLOAD GUARD: past the manager's limit, saying "no" now beats a cold, angry
+        # queue later. Every checkout at this canteen first writes one shared document, so
+        # two checkouts at once conflict and one is retried AFTER seeing the other's order.
+        # (Reading alone would not do it: both would see the same queue and both slip in.)
+        await ctx.db.counters.update_one(
+            {"_id": f"kitchen:{c['_id']}"}, {"$inc": {"n": 1}}, upsert=True, session=session
+        )
+        wait = queue.wait_minutes(
+            await queue.backlog(ctx, c["_id"], session), c["kitchen_lanes"], now
+        )
+        if wait + p["cook_minutes"] > c["max_wait_minutes"]:
             raise AppError(
-                409, "SLOT_FULL", "That pickup time just filled up. Please pick another."
+                409,
+                "KITCHEN_BUSY",
+                f"{c['name']} is at its limit (about {wait} min wait). Try again in a few minutes.",
+                [{"canteen_id": c["_id"], "wait_minutes": wait}],
             )
         stock_taken = []
         for x in p["lines"]:
@@ -206,26 +230,46 @@ async def checkout(
             "combos": p["combos"],
             "total": p["total"],
             "saved": p["saved"],
-            "slot_start": p["slot_start"],
+            "cook_minutes": p["cook_minutes"],
+            "key_item": p["key_item"],
+            **queue.plan(now, wait, p["cook_minutes"], p["learnt"]),
             "note": part["note"],
-            "status": PLACED,
-            "history": [{"status": PLACED, "by": actor.id, "at": now}],
+            "status": PAYING,
+            "history": [{"status": PAYING, "by": actor.id, "at": now}],
             "paid": False,
+            "refund": None,
             "code_attempts": 0,
             "ready_at": None,
             "idempotency_key": key,
             "fingerprint": fingerprint,
             "created_at": now,
         }
-        await ctx.db.orders.insert_one(order, session=session)
-        return order
+        return order  # written by work(), together with its payment
 
     try:
         async with ctx.client.start_session() as s:
-            orders, replayed = await s.with_transaction(work)
+            orders, payment, replayed = await s.with_transaction(work)
     except DuplicateKeyError:
-        return await already(), True
+        return await already(), await payments.open_at_gateway(ctx, await payment_for()), True
+    except AppError as e:
+        # Counted here, after the transaction gave up: inside it, a retry would count twice.
+        reason = {"KITCHEN_BUSY": "kitchen_busy", "ITEMS_UNAVAILABLE": "sold_out"}.get(e.code)
+        if reason:
+            # KITCHEN_BUSY names the canteen that said no; a sold-out dish can be in any part.
+            named = [d["canteen_id"] for d in e.details or [] if "canteen_id" in d]
+            for cid in named or [p["canteen_id"] for p in parts]:
+                ctx.metrics.turned_away.labels(cid, reason).inc()
+        raise
     if not replayed:
+        for o in orders:
+            ctx.metrics.orders.labels(o["canteen_id"]).inc()
+    try:
+        payment = await payments.open_at_gateway(ctx, payment)
+    except AppError:
+        # The gateway is down: don't hold the food hostage for 10 minutes.
+        from .orders import cancel_unpaid
+
         for order in orders:
-            await ctx.realtime.order_changed(order)  # only after the commit
-    return orders, replayed
+            await cancel_unpaid(ctx, order, "payments were not responding")
+        raise
+    return orders, payment, replayed

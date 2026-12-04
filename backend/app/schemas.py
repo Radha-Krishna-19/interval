@@ -2,13 +2,11 @@
 
 import re
 from datetime import date, time
-from enum import StrEnum
 from itertools import pairwise
 from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     EmailStr,
@@ -76,6 +74,24 @@ AnyPassword = Annotated[
 
 
 # ---- accounts ----
+# A 6-digit authenticator code, or a one-time recovery code like "3f9a1-c07be".
+MfaCode = Annotated[str, StringConstraints(pattern=r"^(\d{6}|[0-9a-f]{5}-[0-9a-f]{5})$")]
+
+
+class MfaCodeIn(Body):
+    code: MfaCode
+
+
+class MfaVerifyIn(Body):
+    ticket: Token
+    code: MfaCode
+
+
+class MfaOffIn(Body):
+    password: AnyPassword
+    code: MfaCode
+
+
 class EmailIn(Body):
     email: Email
 
@@ -129,37 +145,6 @@ def _plain_minutes(v: time) -> time:
     return v
 
 
-class Break(Body):
-    """One free gap in somebody's week, e.g. Monday 10:50 to 11:10."""
-
-    day: int = Field(ge=0, le=6, description="0 = Monday")
-    start: time
-    end: time
-
-    @field_validator("start", "end")
-    @classmethod
-    def plain_minutes(cls, v: time):
-        return _plain_minutes(v)
-
-    @model_validator(mode="after")
-    def start_first(self):
-        if self.end <= self.start:
-            raise ValueError("A break must end after it starts")
-        return self
-
-
-class BreaksIn(Body):
-    breaks: Annotated[list[Break], Field(max_length=28)]
-
-    @model_validator(mode="after")
-    def no_overlap(self):
-        self.breaks.sort(key=lambda b: (b.day, b.start))
-        for a, b in pairwise(self.breaks):
-            if a.day == b.day and b.start < a.end:
-                raise ValueError("Breaks overlap")
-        return self
-
-
 # ---- canteens ----
 class Hours(Body):
     day: int = Field(ge=0, le=6, description="0 = Monday")
@@ -195,9 +180,10 @@ class CanteenFields(Body):
     image_url: ImageUrl | None = None
     hours: HoursList = []
     holidays: Annotated[list[date], Field(max_length=100)] = []
-    slot_minutes: Literal[5, 10, 15, 20, 30] = 10
-    lead_minutes: int = Field(10, ge=0, le=180)
-    slot_capacity: int = Field(20, ge=1, le=500)
+    # How many orders the kitchen really cooks at once. Drives the wait estimate.
+    kitchen_lanes: int = Field(3, ge=1, le=20)
+    # Above this wait, new orders are refused until the queue shrinks (overload guard).
+    max_wait_minutes: int = Field(25, ge=5, le=120)
     orders_paused: bool = False
 
 
@@ -214,9 +200,8 @@ class CanteenUpdate(Body):
     image_url: ImageUrl | None = None
     hours: HoursList | None = None
     holidays: Annotated[list[date], Field(max_length=100)] | None = None
-    slot_minutes: Literal[5, 10, 15, 20, 30] | None = None
-    lead_minutes: int | None = Field(None, ge=0, le=180)
-    slot_capacity: int | None = Field(None, ge=1, le=500)
+    kitchen_lanes: int | None = Field(None, ge=1, le=20)
+    max_wait_minutes: int | None = Field(None, ge=5, le=120)
     orders_paused: bool | None = None
     active: bool | None = None
 
@@ -226,36 +211,21 @@ class PauseIn(Body):
 
 
 # ---- menu ----
-class Allergen(StrEnum):
-    DAIRY = "dairy"
-    GLUTEN = "gluten"
-    NUTS = "nuts"
-    SOY = "soy"
-    EGG = "egg"
-    FISH = "fish"
-
-
-Grams = Annotated[float, Field(ge=0, le=5000, allow_inf_nan=False)]
-
-
-class Nutrition(Body):
-    calories: Grams
-    protein: Grams
-    carbs: Grams
-    fat: Grams
-    fiber: Grams
-
-
 class MenuItemIn(Body):
     name: Name
     description: _text(0, 300) = ""
     category: Name
     price: Rupees
     food_type: Literal["veg", "egg", "non-veg"]
-    allergens: Annotated[list[Allergen], Field(max_length=6)] = []
-    nutrition: Nutrition | None = None
+    # Free text the manager writes, e.g. "Contains peanuts". Shown on the dish, never guessed.
+    note: _text(0, 120) = ""
     image_url: ImageUrl | None = None
-    prep_minutes: int = Field(10, ge=0, le=180)
+    prep_minutes: int = Field(
+        8,
+        ge=1,
+        le=60,
+        description="Minutes to make or serve ONE order (bulk-cooked dishes: serving time)",
+    )
     daily_stock: int | None = Field(None, ge=0, le=10_000, description="None = unlimited")
     available: bool = True
 
@@ -266,10 +236,9 @@ class MenuItemUpdate(Body):
     category: Name | None = None
     price: Rupees | None = None
     food_type: Literal["veg", "egg", "non-veg"] | None = None
-    allergens: Annotated[list[Allergen], Field(max_length=6)] | None = None
-    nutrition: Nutrition | None = None
+    note: _text(0, 120) | None = None
     image_url: ImageUrl | None = None
-    prep_minutes: int | None = Field(None, ge=0, le=180)
+    prep_minutes: int | None = Field(None, ge=1, le=60)
     daily_stock: int | None = Field(None, ge=0, le=10_000)
     available: bool | None = None
 
@@ -312,10 +281,9 @@ class OrderLineIn(Body):
 
 
 class CanteenOrderIn(Body):
-    """Only WHAT and WHEN. Prices never come from the browser."""
+    """Only WHAT. Prices and times never come from the browser."""
 
     canteen_id: Slug
-    slot_start: AwareDatetime
     items: Annotated[list[OrderLineIn], Field(min_length=1, max_length=20)]
     note: _text(0, 140) = ""
 
@@ -338,6 +306,16 @@ class CheckoutIn(Body):
         if len(ids) != len(set(ids)):
             raise ValueError("One order per canteen")
         return self
+
+
+GatewayId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_]{6,60}$")]
+
+
+class PaidIn(Body):
+    """What the gateway's checkout hands the browser after a payment."""
+
+    gateway_payment_id: GatewayId
+    signature: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
 
 class AdvanceIn(Body):
@@ -372,27 +350,11 @@ class RateIn(Body):
         return self
 
 
-# ---- assistant ----
-class MoodIn(Body):
-    text: _text(1, 200)
-    canteen_id: Slug | None = None
-
-
-class DietPlanIn(Body):
-    protein_goal: int = Field(120, ge=20, le=400)
-    carbs_goal: int = Field(250, ge=20, le=800)
-    calories_goal: int = Field(2200, ge=800, le=6000)
-
-
+# ---- you ----
 class ProfileIn(Body):
-    """Food choices. Allergies are health data: kept only to filter food, erased with the
-    account, never shown to staff."""
-
     diet: Literal["all", "egg", "veg"] = "all"
-    avoid: Annotated[list[Allergen], Field(max_length=6)] = []
     monthly_budget: int | None = Field(None, ge=100, le=100_000, strict=True)
     ideas: bool = True
-    show_calories: bool = False
 
 
 IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_-]{8,64}$")

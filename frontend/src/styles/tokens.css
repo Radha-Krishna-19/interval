@@ -1,0 +1,100 @@
+/* Interval's look comes from the canteen token: a printed paper stub you queue with.
+   Paper cream, ink black, banana-leaf green for "fine / done", turmeric ONLY for the
+   thing to do next and for READY. Ink outlines and a hard printed shadow, used sparingly:
+   buttons you press and the token itself. Everything else is flat paper.
+
+   Variable names are kept from the first version so every screen picks this up. */
+:root {
+  color-scheme: light;
+  --bg: #f3eee3; /* the counter's paper */
+  --bg-2: #e9e2d2;
+  --card: #fffcf5;
+  --card-2: #f8f3e8;
+  --ink: #1b1813;
+  --ink-2: #5e5649; /* 6.6:1 on --bg */
+  --line: #dcd2bf;
+  --rule: #1b1813; /* printed outlines */
+  --leaf: #1d5c3a;
+  --leaf-deep: #17482e;
+  --on-leaf: #f7f2e6;
+  --on-leaf-2: #bcd2c1;
+  --accent: #f3b419; /* turmeric */
+  --accent-edge: #1b1813;
+  --on-accent: #1b1813;
+  --bad: #a8321a;
+  --bad-bg: #f8e2d9;
+  --good: #1d5c3a;
+  --good-bg: #e0ecdf;
+  --warn-bg: #fbecc4;
+  --warn: #6f4b00;
+  --edge: #1b1813;
+  --lit: transparent;
+  --shade: 27 24 19;
+  --shadow: none;
+  --print: 3px 3px 0 var(--rule); /* the hard printed shadow: buttons and tokens only */
+  --print-s: 2px 2px 0 var(--rule);
+
+  --r-s: 8px;
+  --r: 12px;
+  --r-l: 16px;
+
+  --t1: 160ms; /* press, hover */
+  --t2: 280ms; /* sheets, cards */
+  --t3: 620ms; /* the READY moment */
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring: var(--out);
+
+  --display: 'Anek Latin Variable', system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #15130f;
+    --bg-2: #1f1c17;
+    --card: #221f19;
+    --card-2: #2a261f;
+    --ink: #f3eee3;
+    --ink-2: #b9b0a0;
+    --line: #3a352c;
+    --rule: #f3eee3;
+    --leaf: #77c08f;
+    --leaf-deep: #2d6b47;
+    --bad: #ff9c84;
+    --bad-bg: #3b1f17;
+    --good: #8fd1a4;
+    --good-bg: #1c3226;
+    --warn-bg: #3a2d0e;
+    --warn: #ffd57a;
+    --edge: #f3eee3;
+    --accent-edge: #f3eee3;
+    --shade: 0 0 0;
+    --print: 3px 3px 0 #000;
+    --print-s: 2px 2px 0 #000;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #15130f;
+  --bg-2: #1f1c17;
+  --card: #221f19;
+  --card-2: #2a261f;
+  --ink: #f3eee3;
+  --ink-2: #b9b0a0;
+  --line: #3a352c;
+  --rule: #f3eee3;
+  --leaf: #77c08f;
+  --leaf-deep: #2d6b47;
+  --bad: #ff9c84;
+  --bad-bg: #3b1f17;
+  --good: #8fd1a4;
+  --good-bg: #1c3226;
+  --warn-bg: #3a2d0e;
+  --warn: #ffd57a;
+  --edge: #f3eee3;
+  --accent-edge: #f3eee3;
+  --shade: 0 0 0;
+  --print: 3px 3px 0 #000;
+  --print-s: 2px 2px 0 #000;
+}

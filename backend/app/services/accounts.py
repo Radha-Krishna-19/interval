@@ -21,6 +21,7 @@ TTL = {
     "register": timedelta(hours=1),
     "reset": timedelta(minutes=30),
     "invite": timedelta(days=3),
+    "mfa": timedelta(minutes=5),  # between the password and the 6-digit code
 }
 
 
@@ -30,12 +31,12 @@ def public(user: dict) -> dict:
         "id": user["_id"],
         **{k: user.get(k) for k in keys},
         "no_shows": user.get("no_shows", 0),
-        "breaks": user.get("breaks", []),
         "profile": user.get("profile"),
+        "mfa": bool(user.get("mfa")),
     }
 
 
-PRIVATE = {"breaks", "profile"}  # only the person themself sees these
+PRIVATE = {"profile"}  # only the person themself sees these
 
 
 # ---- email links ----
@@ -153,7 +154,7 @@ async def finish_reset(ctx: Ctx, token: str, password: str) -> None:
     await sessions.end_all(ctx, user["_id"], "password-reset")  # sign every device out
 
 
-async def _confirm(ctx: Ctx, actor: Actor, password: str) -> dict:
+async def confirm_password(ctx: Ctx, actor: Actor, password: str) -> dict:
     ctx.limiter.hit(f"confirm:{actor.id}", 10, 900)
     user = await ctx.db.users.find_one({"_id": actor.id, "active": True})
     if not user or not await check_password(password, user["password_hash"]):
@@ -163,30 +164,13 @@ async def _confirm(ctx: Ctx, actor: Actor, password: str) -> dict:
 
 
 async def change_password(ctx: Ctx, actor: Actor, current: str, new: str) -> None:
-    await _confirm(ctx, actor, current)
+    await confirm_password(ctx, actor, current)
     hashed = await hash_password(new)
     await ctx.db.users.update_one({"_id": actor.id}, {"$set": {"password_hash": hashed}})
     await sessions.end_all(ctx, actor.id, "password-changed", keep=actor.session_id)
 
 
-async def set_breaks(ctx: Ctx, actor: Actor, breaks: list[dict]) -> dict:
-    """Free gaps between classes. The app uses them to suggest a pickup time."""
-    plain = [
-        {"day": b["day"], "start": f"{b['start']:%H:%M}", "end": f"{b['end']:%H:%M}"}
-        for b in breaks
-    ]
-    user = await ctx.db.users.find_one_and_update(
-        {"_id": actor.id, "active": True},
-        {"$set": {"breaks": plain}},
-        return_document=ReturnDocument.AFTER,
-    )
-    if not user:  # deleted while this was running
-        raise sessions.unauthenticated()
-    return public(user)
-
-
 async def set_profile(ctx: Ctx, actor: Actor, profile: dict) -> dict:
-    profile["avoid"] = sorted({str(a) for a in profile["avoid"]})
     user = await ctx.db.users.find_one_and_update(
         {"_id": actor.id, "active": True},
         {"$set": {"profile": profile}},
@@ -201,7 +185,7 @@ async def delete_me(ctx: Ctx, actor: Actor, password: str) -> None:
     """Remove personal data; keep the orders, which the canteen needs for its accounts."""
     if actor.role != Role.CUSTOMER:
         raise AppError(409, "STAFF_ACCOUNT", "Ask an administrator to remove a staff account")
-    user = await _confirm(ctx, actor, password)
+    user = await confirm_password(ctx, actor, password)
 
     async def work(session):
         # Writing the user here conflicts with a checkout in progress (it writes it too),
@@ -214,7 +198,6 @@ async def delete_me(ctx: Ctx, actor: Actor, password: str) -> None:
                     "active": False,
                     "password_hash": None,
                     "group": None,
-                    "breaks": [],
                     "profile": None,
                 },
                 "$unset": {"email": "", "roll_number": ""},

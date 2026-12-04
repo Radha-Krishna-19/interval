@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .config import Settings
+from .metrics import Metrics
 from .ratelimit import RateLimiter
 
 
@@ -22,5 +23,6 @@ class Ctx:
     now: Callable[[], datetime] = utc_now
     limiter: RateLimiter = field(default_factory=RateLimiter)
     realtime: Any = None
+    gateway: Any = None  # the payment gateway; tests may put a fake one here
     cache: dict = field(default_factory=dict)
-    ai_transport: Any = None  # tests put a fake model here
+    metrics: Metrics = field(default_factory=Metrics)

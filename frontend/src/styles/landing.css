@@ -1,0 +1,438 @@
+/* The public page. Paper and ink like the app, one turmeric moment (the token turning
+   ready), and the app's own components as the pictures. */
+.landing {
+  overflow-x: clip;
+}
+.landing section {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 72px 24px;
+}
+.title {
+  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.2rem);
+  font-weight: 800;
+  font-stretch: 118%;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  max-width: 18ch;
+}
+
+/* ---- top bar ---- */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top nav a:not(.btn) {
+  display: none;
+  padding: 10px 12px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.top nav a:not(.btn):hover {
+  color: var(--ink);
+}
+@media (min-width: 760px) {
+  .top nav a:not(.btn) {
+    display: inline-block;
+  }
+}
+
+/* ---- hero ---- */
+.landing .hero {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+  padding-top: 40px;
+}
+.hero-copy {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.hero h1 {
+  font-size: clamp(3rem, 1.6rem + 6vw, 6rem);
+  line-height: 0.92;
+  font-weight: 820;
+  font-stretch: 122%;
+  letter-spacing: -0.04em;
+  max-width: 9ch;
+}
+.lede {
+  font-size: clamp(1.08rem, 1rem + 0.4vw, 1.28rem);
+  line-height: 1.5;
+  max-width: 34ch;
+  color: var(--ink-2);
+}
+@media (min-width: 960px) {
+  .landing .hero {
+    grid-template-columns: 1.1fr 1fr;
+    min-height: calc(100svh - 80px);
+    padding-top: 24px;
+  }
+}
+
+/* the app itself, as the picture */
+.showcase {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 400px);
+  padding-bottom: 56px;
+}
+.screen {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 2px solid var(--rule);
+  border-radius: 28px;
+  background: var(--bg);
+  box-shadow: var(--print);
+}
+.screen-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+  line-height: 1.3;
+}
+.screen-strip small {
+  display: block;
+  color: var(--ink-2);
+}
+.screen-lines {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.screen-lines li {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.screen-lines .dish {
+  width: 34px;
+}
+.screen-paid {
+  grid-template-columns: 1fr auto !important;
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--line);
+  font-weight: 700;
+}
+/* a kitchen ticket peeking out: the other side of the same order */
+.slip {
+  position: absolute;
+  right: -28px;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  width: 230px;
+  padding: 14px 16px;
+  border: 2px solid #3d372d;
+  border-radius: var(--r);
+  background: #12100c;
+  color: #fbf6ea;
+  rotate: 3deg;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  box-shadow: 3px 3px 0 #000;
+}
+.slip strong {
+  grid-row: span 2;
+  font-size: 2.4rem;
+  font-weight: 820;
+  font-stretch: 120%;
+  line-height: 1;
+}
+.slip i {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #2b261e;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.8rem;
+  transition:
+    background-color 300ms var(--out),
+    color 300ms var(--out);
+}
+.slip i.done {
+  background: var(--accent);
+  color: #1b1813;
+}
+@media (max-width: 520px) {
+  .slip {
+    right: -8px;
+    width: 200px;
+  }
+}
+
+/* ---- how it works ---- */
+.how ol {
+  display: grid;
+  gap: 32px;
+  margin-top: 40px;
+  counter-reset: step;
+}
+.how li {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.how h3 {
+  font-size: 1.35rem;
+  font-stretch: 115%;
+  counter-increment: step;
+}
+.how h3::before {
+  content: counter(step) '. ';
+  color: var(--ink-2);
+}
+.how p {
+  color: var(--ink-2);
+  max-width: 38ch;
+}
+.how.seen li {
+  animation: rise-in 520ms var(--out) backwards;
+  animation-delay: calc(var(--i) * 80ms);
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (min-width: 860px) {
+  .how ol {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 92px;
+  padding: 18px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+  margin-bottom: 8px;
+}
+.mini .btn {
+  pointer-events: none;
+  font-style: normal;
+}
+.mini-pay > span {
+  font-size: 2rem;
+  font-weight: 820;
+  font-stretch: 120%;
+}
+.mini-queue {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  font-size: 1.1rem;
+}
+.mini-queue b {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.mini-code {
+  justify-content: center;
+  gap: 6px;
+  background: var(--accent);
+  border: 2px solid #1b1813;
+  color: #1b1813;
+  font-size: 2.2rem;
+  font-weight: 820;
+  font-stretch: 110%;
+}
+
+/* ---- for canteens: the dark kitchen, like the real board ---- */
+.landing .kitchen-side {
+  display: grid;
+  gap: 40px;
+  max-width: none;
+  padding: 80px max(24px, calc((100vw - 1132px) / 2));
+  background: #12100c;
+  color: #fbf6ea;
+}
+.kitchen-side .kfacts {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+  max-width: 52ch;
+  color: #c9bfad;
+  font-size: 1.05rem;
+}
+.kitchen-side .kfacts b {
+  color: #fbf6ea;
+}
+.board {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.board-ticket {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 2px solid #3d372d;
+  border-radius: var(--r);
+  background: #221e18;
+}
+.board-ticket.late {
+  border-color: #ff9c84;
+  background: #2e1b14;
+}
+.board-ticket header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.board-ticket strong {
+  font-size: 2.2rem;
+  font-weight: 820;
+  font-stretch: 120%;
+  line-height: 1;
+}
+.board-ticket small {
+  color: #c9bfad;
+  font-weight: 650;
+}
+.board-ticket.late small {
+  color: #ff9c84;
+}
+.board-ticket p {
+  display: grid;
+  font-size: 1.05rem;
+}
+.board-ticket .btn {
+  pointer-events: none;
+  font-style: normal;
+  justify-self: start;
+  box-shadow: 2px 2px 0 #000;
+}
+@media (min-width: 900px) {
+  .landing .kitchen-side {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .board {
+    grid-template-columns: 1fr 1fr;
+  }
+  .board-ticket:first-child {
+    grid-column: span 2;
+  }
+}
+
+/* ---- trust ---- */
+.trust dl {
+  display: grid;
+  margin-top: 32px;
+  border-top: 2px solid var(--rule);
+}
+.trust dl > div {
+  display: grid;
+  gap: 4px 24px;
+  padding: 18px 0;
+  border-bottom: 1.5px solid var(--line);
+}
+.trust dt {
+  font-weight: 750;
+  font-size: 1.1rem;
+}
+.trust dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+@media (min-width: 760px) {
+  .trust dl > div {
+    grid-template-columns: 1fr 1.4fr;
+  }
+}
+
+/* ---- canteens ---- */
+.places ul {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+.places li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.places li > :not(i) {
+  grid-column: 2;
+}
+.places small {
+  color: var(--ink-2);
+}
+@media (min-width: 860px) {
+  .places ul {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ---- the end ---- */
+.landing .last {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  padding-bottom: 96px;
+}
+.last h2 {
+  font-size: clamp(2rem, 1.2rem + 3.4vw, 3.8rem);
+  font-weight: 820;
+  font-stretch: 120%;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  max-width: 16ch;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px;
+  border-top: 1.5px solid var(--line);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .how.seen li {
+    animation: none;
+  }
+}

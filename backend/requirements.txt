@@ -8,3 +8,6 @@ bcrypt==5.0.0
 httpx==0.29.0
 python-socketio==5.18.1
 tzdata==2026.6
+prometheus-client==0.26.0
+sqlalchemy==2.0.58
+pymysql==1.1.1

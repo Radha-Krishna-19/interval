@@ -50,19 +50,39 @@ export function Board({ data }) {
           ) : (
             <p className="status-ok">All clear</p>
           )}
-          <dl className="status-stages">
+          <ol className="pipe" aria-label="Orders at each stage">
             {STAGES.map(([key, label]) => (
-              <div key={key}>
-                <dt>{label}</dt>
-                <dd className="num">{c.stages[key]}</dd>
-              </div>
+              <li key={key} className={`pipe-${key}${c.stages[key] ? ' has' : ''}`}>
+                <span className="pipe-n num">{c.stages[key]}</span>
+                <span className="pipe-l">{label}</span>
+              </li>
             ))}
-          </dl>
-          <p className="muted">
-            {c.on_time_share === null
-              ? 'Not enough finished orders this week to judge the ready-time promises.'
-              : `${Math.round(c.on_time_share * 100)}% of this week's orders were ready inside their promised range.`}
-          </p>
+          </ol>
+          <div className="promise">
+            {c.on_time_share === null ? (
+              <p className="muted">
+                Not enough finished orders this week to judge the ready-time promises.
+              </p>
+            ) : (
+              <>
+                <svg viewBox="0 0 36 36" className="ring" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9" pathLength="100" />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15.9"
+                    pathLength="100"
+                    className="ring-on"
+                    style={{ strokeDasharray: `${Math.round(c.on_time_share * 100)} 100` }}
+                  />
+                </svg>
+                <p>
+                  <strong className="num">{Math.round(c.on_time_share * 100)}%</strong> of this
+                  week&apos;s orders were ready inside their promised range.
+                </p>
+              </>
+            )}
+          </div>
         </section>
       ))}
       <p className="muted">Checked at {time}</p>

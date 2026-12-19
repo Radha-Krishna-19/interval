@@ -251,6 +251,16 @@ function TicketCard({ order, verb, onGo, onDrop }) {
           </small>
         </span>
       </header>
+      {order.status !== 'READY' && (
+        // How much of the promised time is used up: fills toward the due time, red when late.
+        <div className="ticket-clock" aria-hidden="true">
+          <i
+            style={{
+              '--p': Math.min(1, Math.max(0.04, waited / Math.max(1, waited + Math.max(0, min)))),
+            }}
+          />
+        </div>
+      )}
       <ul className="ticket-lines">
         {order.items.map((l) => (
           <li key={l.item_id}>

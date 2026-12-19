@@ -545,6 +545,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  min-width: min(300px, 100%);
+  justify-content: space-between;
   max-width: 480px;
   padding: 12px 20px;
   border-radius: var(--r-s);

@@ -26,9 +26,8 @@ test('shows what needs attention in words, and says all clear otherwise', () => 
   render(<Board data={base} />);
   expect(screen.getByText(/waiting for a cook. Add a cook/)).toBeInTheDocument();
   expect(screen.getByText('All clear')).toBeInTheDocument();
-  expect(
-    screen.getByText("50% of this week's orders were ready inside their promised range."),
-  ).toBeInTheDocument();
+  expect(screen.getByText('50%')).toBeInTheDocument();
+  expect(screen.getByText(/orders were ready inside their promised range/)).toBeInTheDocument();
   expect(screen.getByText(/Not enough finished orders/)).toBeInTheDocument();
 });
 
